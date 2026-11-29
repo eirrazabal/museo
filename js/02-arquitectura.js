@@ -67,7 +67,7 @@ VENT.forEach(c=>{
   E('a-box',{position:`10.72 ${Y1-.035} ${c}`,width:.07,height:.07,depth:2*VHW,color:mc});
   E('a-box',{position:`10.72 .035 ${c}`,width:.07,height:.07,depth:2*VHW,color:mc});
   [-1,1].forEach(sg=>E('a-box',{position:`10.72 ${cy} ${c+sg*(VHW-.03)}`,width:.07,height:hh,depth:.07,color:mc}));
-  E('a-plane',{position:`10.72 ${cy} ${c}`,rotation:'0 -90 0',width:2*VHW,height:hh}).setAttribute('material',{shader:'flat',color:'#bfdcec',transparent:true,opacity:.1,side:'double',depthWrite:false});
+  E('a-plane',{id:'ventanal',position:`10.72 ${cy} ${c}`,rotation:'0 -90 0',width:2*VHW,height:hh}).setAttribute('material',{shader:'flat',color:'#bfdcec',transparent:true,opacity:.1,side:'double',depthWrite:false});
 });
 E('a-box',{position:'-1.27 1.25 5.7',width:.06,height:2.5,depth:.4,color:'#f2f2f0'});
 E('a-box',{position:'1.27 1.25 5.7',width:.06,height:2.5,depth:.4,color:'#f2f2f0'});

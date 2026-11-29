@@ -1,4 +1,4 @@
-/* 05-interaccion.js: cartela por cercanía, visor de imagen/video, clic sobre las obras, audio por proximidad y botones.
+/* 05-interaccion.js: cartela por cercanía, visor de imagen/video, clic sobre las obras, audio ambiental y botones.
    Se carga al final. Usa: lista, PIEZAS, cuadroV, ampliada, pintarV (03), MUSEO.audio, AUDIO_B64 y AUDIO_RIO_B64 (datos/audio.js),
    y los ids del DOM: cam, ayuda, entrar, cartela, c-titulo, c-autor, c-texto, c-hint, avanzar, sonido, visor, v-*, aviso. */
 /* Cartela por cercanía */
@@ -169,7 +169,7 @@ let bajada=null,tmov=0;
 document.addEventListener('pointerdown',e=>{bajada={x:e.clientX,y:e.clientY}});
 document.addEventListener('pointerup',e=>{
   if(!bajada||abierto)return;const d=Math.hypot(e.clientX-bajada.x,e.clientY-bajada.y);bajada=null;
-  if(d>6||e.target.closest('#ayuda,#cartela,#avanzar,#visor,#sonido,#tiempo-ui'))return;
+  if(d>6||e.target.closest('#ayuda,#cartela,#avanzar,#visor,#sonido,#tiempo-ui,#clima-ui'))return;
   const pez=elegirPez(e.clientX,e.clientY);if(pez){abrirPez(pez.especie);return}
   const i=elegir(e.clientX,e.clientY);
   if(i>=0)abrir(i);else if(i===-2)abrirJuego();
@@ -187,11 +187,28 @@ PECES_RIO.forEach(pez=>{
   pez.el.addEventListener('click',()=>{if(!abierto)abrirPez(pez.especie)});
 });
 
-/* Sonido ambiente de la fotografía: se oye más cuanto más cerca */
+/* Audio ambiental por proximidad y lluvia tenue según el perfil climático */
 const fotoIdx=PIEZAS.findIndex(o=>o.e==='foto');
 const D_MAX=MUSEO.audio.distMax,D_MIN=MUSEO.audio.distMin,GAIN_MAX=MUSEO.audio.gainBosque,GAIN_RIO=MUSEO.audio.gainRio;
-let actx=null,ganancia=null,ganancia2=null,sonidoOn=true;
+let actx=null,ganancia=null,ganancia2=null,gananciaLluvia=null,fuenteLluvia=null,sonidoOn=true;
 const bSonido=document.getElementById('sonido');
+function iniciarSonidoLluvia(){
+  const sampleRate=actx.sampleRate,length=sampleRate*4,fade=Math.floor(sampleRate*.08);
+  const noise=new Float32Array(length);
+  for(let i=0;i<length;i++)noise[i]=Math.random()*2-1;
+  const loopLength=length-fade,buffer=actx.createBuffer(1,loopLength,sampleRate),data=buffer.getChannelData(0);
+  for(let i=0;i<fade;i++){
+    const phase=i/(fade-1),tail=Math.cos(phase*Math.PI*.5),head=Math.sin(phase*Math.PI*.5);
+    data[i]=noise[length-fade+i]*tail+noise[i]*head;
+  }
+  for(let i=fade;i<loopLength;i++)data[i]=noise[i];
+  const high=actx.createBiquadFilter();high.type='highpass';high.frequency.value=300;
+  const low=actx.createBiquadFilter();low.type='lowpass';low.frequency.value=2400;
+  fuenteLluvia=actx.createBufferSource();fuenteLluvia.buffer=buffer;fuenteLluvia.loop=true;
+  gananciaLluvia=actx.createGain();gananciaLluvia.gain.value=0;
+  fuenteLluvia.connect(high);high.connect(low);low.connect(gananciaLluvia);gananciaLluvia.connect(actx.destination);
+  fuenteLluvia.start();
+}
 function iniciarAudio(){
   if(actx||fotoIdx<0)return;
   try{
@@ -201,7 +218,8 @@ function iniciarAudio(){
     actx.decodeAudioData(u.buffer,buf=>{const f=actx.createBufferSource();f.buffer=buf;f.loop=true;f.connect(ganancia);f.start();bSonido.hidden=false},()=>{});
     ganancia2=actx.createGain();ganancia2.gain.value=0;ganancia2.connect(actx.destination);
     {const b2=atob(AUDIO_RIO_B64),u2=new Uint8Array(b2.length);for(let i=0;i<b2.length;i++)u2[i]=b2.charCodeAt(i);actx.decodeAudioData(u2.buffer,buf=>{const f=actx.createBufferSource();f.buffer=buf;f.loop=true;f.connect(ganancia2);f.start()},()=>{})}
-  }catch(e){}
+    iniciarSonidoLluvia();
+  }catch(e){console.error('No se pudo iniciar el audio ambiental.',e)}
 }
 function volumenSegunDistancia(){
   if(!actx||!ganancia)return;
@@ -209,6 +227,14 @@ function volumenSegunDistancia(){
   const t=Math.min(1,Math.max(0,(D_MAX-d)/(D_MAX-D_MIN))),v=sonidoOn?GAIN_MAX*t*t*(3-2*t):0;
   ganancia.gain.setTargetAtTime(v,actx.currentTime,.3);
   if(ganancia2){const dr=Math.abs(p.x+10.5),tr=Math.min(1,Math.max(0,(D_MAX-dr)/(D_MAX-D_MIN)));ganancia2.gain.setTargetAtTime(sonidoOn?GAIN_RIO*tr*tr*(3-2*tr):0,actx.currentTime,.3)}
+  if(gananciaLluvia){
+    const entity=document.querySelector('[weather-manager]');
+    const manager=entity&&entity.components['weather-manager'];
+    const rain=manager?manager.weights.LLUVIOSO:0;
+    const inside=Math.abs(p.x)<=MUSEO.limites.interior.x&&Math.abs(p.z)<=MUSEO.limites.interior.z;
+    const roomAttenuation=inside ? 0.08 : 1;
+    gananciaLluvia.gain.setTargetAtTime(sonidoOn ? 0.035 * rain * roomAttenuation : 0,actx.currentTime,.6);
+  }
 }
 setInterval(volumenSegunDistancia,100);
 document.getElementById('entrar').addEventListener('click',iniciarAudio);

@@ -37,6 +37,14 @@
   <button type="button" data-modo="atardecer" aria-pressed="false">3·Atardecer</button>
   <button type="button" data-modo="noche" aria-pressed="false">4·Noche</button>
 </div>
+<div id="clima-ui" role="group" aria-label="Modo climático">
+  <span>Clima</span>
+  <button type="button" data-clima="AUTO" aria-pressed="true">Auto</button>
+  <button type="button" data-clima="SOLEADO" aria-pressed="false">Despejado</button>
+  <button type="button" data-clima="SEMINUBLADO" aria-pressed="false">Seminublado</button>
+  <button type="button" data-clima="NUBLADO" aria-pressed="false">Nublado</button>
+  <button type="button" data-clima="LLUVIOSO" aria-pressed="false">Lluvioso</button>
+</div>
 
 <div id="visor" hidden role="dialog" aria-modal="true" aria-labelledby="v-titulo">
   <div class="v-caja">
@@ -70,6 +78,12 @@
 <script src="js/02-arquitectura.js"></script>
 <script src="js/03-contenido.js"></script>
 <script src="js/04-exterior.js"></script>
+<script src="js/06-weather-classifier.js"></script>
+<script src="js/07-weather-service.js"></script>
+<script src="js/08-weather-clouds.js"></script>
+<script src="js/09-weather-rain.js"></script>
+<script src="js/10-weather-atmosphere.js"></script>
+<script src="js/11-weather-manager.js"></script>
 <script src="js/05-interaccion.js"></script>
 
 </body>

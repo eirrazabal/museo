@@ -46,8 +46,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font-family:
 #v-medio .v-poster span{position:absolute;right:1rem;bottom:1rem;background:var(--brass);color:#fff;padding:.55rem 1.1rem;font-weight:600}
 #cartela .hint{margin:.45rem 0 0;font-size:.85rem;color:var(--brass)}
 #pez-tooltip{position:fixed;z-index:18;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100% - 2rem);padding:.65rem 1rem;background:var(--panel);color:var(--ink);border:2px solid var(--brass);box-shadow:0 2px 12px rgba(0,0,0,.35);font:600 1rem Lato,Arial,sans-serif;text-align:center;pointer-events:none}
-#visor.v-ficha-pez #v-medio img{display:block;width:100%;height:auto;max-height:calc(88vh - 2rem);object-fit:contain}
-#visor.v-ficha-pez .v-caja{grid-template-columns:1fr;align-items:center;width:min(1100px,92vw)}
+#visor.v-ficha-pez #v-medio img{display:block;width:auto;height:auto;max-width:100%;max-height:calc(88vh - 2rem);object-fit:contain}
+#visor.v-ficha-pez .v-caja{grid-template-columns:1fr;align-items:center;width:fit-content;max-width:100%}
 #sonido{position:fixed;z-index:10;left:1rem;top:calc(1rem + env(safe-area-inset-top,0px));font:inherit;font-size:.85rem;padding:.35rem .8rem;background:var(--panel);color:var(--ink);border:1px solid var(--brass);cursor:pointer}
 #tiempo-ui{position:fixed;z-index:10;top:calc(1rem + env(safe-area-inset-top,0px));right:1rem;display:flex;flex-wrap:wrap;align-items:center;gap:.25rem;padding:.28rem .4rem;background:var(--panel);color:var(--ink);border:1px solid var(--brass);font-size:.78rem}
 #tiempo-reloj{padding:0 .35rem;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -55,6 +55,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font-family:
 #tiempo-ui button{font:inherit;font-size:.76rem;padding:.22rem .48rem;border:1px solid transparent;background:transparent;color:var(--ink);cursor:pointer}
 #tiempo-ui button[aria-pressed="true"]{background:var(--brass);color:#fff}
 @media (max-width:640px){#tiempo-ui{max-width:calc(100% - 7.5rem)}#tiempo-reloj{display:none}}
+#clima-ui{position:fixed;z-index:12;top:3.5rem;right:1rem;display:flex;flex-wrap:wrap;align-items:center;gap:.25rem;padding:.28rem .4rem;background:var(--panel);color:var(--ink);border:1px solid var(--brass);font-size:.78rem}
+#clima-ui span{padding:0 .35rem;color:var(--muted)}
+#clima-ui button{font:inherit;font-size:.76rem;padding:.22rem .48rem;border:1px solid transparent;background:transparent;color:var(--ink);cursor:pointer}
+#clima-ui button[aria-pressed="true"]{background:var(--brass);color:#fff}
+#clima-ui button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+@media (max-width:640px){#clima-ui{top:4.7rem;left:1rem;right:1rem;justify-content:center}}
 [hidden]{display:none!important}
 
 </style>
@@ -173,6 +179,14 @@ AFRAME.registerComponent('mover',{
   <button type="button" data-modo="dia" aria-pressed="false">2·Día</button>
   <button type="button" data-modo="atardecer" aria-pressed="false">3·Atardecer</button>
   <button type="button" data-modo="noche" aria-pressed="false">4·Noche</button>
+</div>
+<div id="clima-ui" role="group" aria-label="Modo climático">
+  <span>Clima</span>
+  <button type="button" data-clima="AUTO" aria-pressed="true">Auto</button>
+  <button type="button" data-clima="SOLEADO" aria-pressed="false">Despejado</button>
+  <button type="button" data-clima="SEMINUBLADO" aria-pressed="false">Seminublado</button>
+  <button type="button" data-clima="NUBLADO" aria-pressed="false">Nublado</button>
+  <button type="button" data-clima="LLUVIOSO" aria-pressed="false">Lluvioso</button>
 </div>
 
 <div id="visor" hidden role="dialog" aria-modal="true" aria-labelledby="v-titulo">
@@ -382,7 +396,7 @@ VENT.forEach(c=>{
   E('a-box',{position:`10.72 ${Y1-.035} ${c}`,width:.07,height:.07,depth:2*VHW,color:mc});
   E('a-box',{position:`10.72 .035 ${c}`,width:.07,height:.07,depth:2*VHW,color:mc});
   [-1,1].forEach(sg=>E('a-box',{position:`10.72 ${cy} ${c+sg*(VHW-.03)}`,width:.07,height:hh,depth:.07,color:mc}));
-  E('a-plane',{position:`10.72 ${cy} ${c}`,rotation:'0 -90 0',width:2*VHW,height:hh}).setAttribute('material',{shader:'flat',color:'#bfdcec',transparent:true,opacity:.1,side:'double',depthWrite:false});
+  E('a-plane',{id:'ventanal',position:`10.72 ${cy} ${c}`,rotation:'0 -90 0',width:2*VHW,height:hh}).setAttribute('material',{shader:'flat',color:'#bfdcec',transparent:true,opacity:.1,side:'double',depthWrite:false});
 });
 E('a-box',{position:'-1.27 1.25 5.7',width:.06,height:2.5,depth:.4,color:'#f2f2f0'});
 E('a-box',{position:'1.27 1.25 5.7',width:.06,height:2.5,depth:.4,color:'#f2f2f0'});
@@ -568,31 +582,76 @@ const CIELO_SH={
   uSolCol:{value:new AFRAME.THREE.Color('#ffbe78')},
   uSolGlow:{value:.65},
   uNubeCol:{value:new AFRAME.THREE.Color('#ffc49a')},
-  uNubeOp:{value:.35}
+  uNubeOp:{value:.35},
+  uWeatherCoverage:{value:.24},
+  uWeatherCloudOpacity:{value:.32},
+  uWeatherCloudDensity:{value:.7},
+  uWeatherCloudTime:{value:0},
+  uWeatherWind:{value:new AFRAME.THREE.Vector2(0,0)},
+  uWeatherCloudShadow:{value:new AFRAME.THREE.Color('#dce5ec')},
+  uWeatherSkyTint:{value:new AFRAME.THREE.Color('#ffffff')},
+  uWeatherSkyBrightness:{value:1},
+  uWeatherCloudOctaves:{value:3}
 };
 {const T=AFRAME.THREE,cieloEl=E('a-entity',{});
  const cieloMat=new T.ShaderMaterial({
    uniforms:CIELO_SH,side:T.BackSide,depthWrite:false,fog:false,
    vertexShader:'varying vec3 vDir;void main(){vDir=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
    fragmentShader:`uniform vec3 uCenit,uMedio,uHoriz,uNadir,uSolDir,uSolCol,uNubeCol;
-     uniform float uSolGlow,uNubeOp;varying vec3 vDir;
+     uniform vec3 uWeatherCloudShadow,uWeatherSkyTint;uniform vec2 uWeatherWind;
+     uniform float uSolGlow,uNubeOp,uWeatherCoverage,uWeatherCloudOpacity,uWeatherCloudDensity,uWeatherCloudTime;
+     uniform float uWeatherSkyBrightness,uWeatherCloudOctaves;
+     varying vec3 vDir;
+     float hash31(vec3 p){
+       p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);
+     }
+     float noise3(vec3 p){
+       vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
+       float a=hash31(i),b=hash31(i+vec3(1.0,0.0,0.0));
+       float c=hash31(i+vec3(0.0,1.0,0.0)),d0=hash31(i+vec3(1.0,1.0,0.0));
+       float e=hash31(i+vec3(0.0,0.0,1.0)),f0=hash31(i+vec3(1.0,0.0,1.0));
+       float g=hash31(i+vec3(0.0,1.0,1.0)),h=hash31(i+vec3(1.0,1.0,1.0));
+       return mix(mix(mix(a,b,f.x),mix(c,d0,f.x),f.y),
+                  mix(mix(e,f0,f.x),mix(g,h,f.x),f.y),f.z);
+     }
+     float fbm(vec3 p){
+       float value=0.0,amplitude=.5;
+       for(int i=0;i<4;i++){
+         if(float(i)>=uWeatherCloudOctaves)break;
+         value+=amplitude*noise3(p);p=p*2.03+vec3(7.1,3.7,5.3);amplitude*=.5;
+       }
+       return value;
+     }
      void main(){
        vec3 d=normalize(vDir);float y=d.y;
        vec3 col=y<0.0?mix(uHoriz,uNadir,clamp(-y*4.5,0.0,1.0)):(y<0.28?mix(uHoriz,uMedio,smoothstep(0.0,0.28,y)):mix(uMedio,uCenit,smoothstep(0.28,0.92,y)));
        float ds=max(dot(d,normalize(uSolDir)),0.0);
        col+=uSolCol*(pow(ds,7.0)*0.42+pow(ds,72.0)*0.55)*uSolGlow;
-       float a=atan(d.z,d.x);
-       float n=sin(a*3.0+y*11.0)*0.5+sin(a*7.0-y*17.0+1.4)*0.3+sin(a*13.0+y*23.0)*0.2;
-       float banda=smoothstep(0.04,0.18,y)*(1.0-smoothstep(0.22,0.52,y))*smoothstep(0.12,0.75,n);
-       col=mix(col,uNubeCol,banda*uNubeOp);
+       vec3 cloudPos=d*vec3(5.2,2.8,5.2);
+       cloudPos.xz+=uWeatherWind*uWeatherCloudTime;
+       float broad=fbm(cloudPos);
+       float detail=fbm(cloudPos*2.4+vec3(13.0,5.0,9.0));
+       float field=broad*.72+detail*.28;
+       float coverage=clamp(uWeatherCoverage,0.0,1.0);
+       float threshold=mix(mix(.72,.39,coverage),.24,smoothstep(.82,1.0,coverage));
+       float cloud=smoothstep(threshold-uWeatherCloudDensity*.12,threshold+uWeatherCloudDensity*.12,field);
+       cloud*=smoothstep(-.16,-.025,y)*(1.0-.25*smoothstep(.72,.96,y));
+       float body=clamp((field-threshold+.12)*3.2,0.0,1.0);
+       float sunLight=.55+.45*max(dot(d,normalize(uSolDir)),0.0);
+       vec3 cloudCol=mix(uWeatherCloudShadow,uNubeCol,clamp(body*sunLight,0.0,1.0));
+       float opacity=max(uNubeOp,uWeatherCloudOpacity);
+       col=mix(col,cloudCol,cloud*opacity);
+       col*=uWeatherSkyTint*uWeatherSkyBrightness;
        gl_FragColor=vec4(col,1.0);
      }`
  });
  cieloEl.setObject3D('mesh',new T.Mesh(new T.SphereGeometry(452,64,32),cieloMat));
 }
 /* Campo de estrellas nocturnas */
+const ESTRELLAS_TOTAL=950;
+let ESTRELLAS_GEO;
 const ESTRELLAS_MAT=(()=>{
-  const T=AFRAME.THREE,N=950,pos=[],col=[],r=R(101);
+  const T=AFRAME.THREE,N=ESTRELLAS_TOTAL,pos=[],col=[],r=R(101);
   for(let i=0;i<N;i++){
     const th=r()*Math.PI*2,sy=.03+Math.pow(r(),1.35)*.95,cy=Math.sqrt(1-sy*sy),rad=436;
     pos.push(rad*cy*Math.cos(th),rad*sy,rad*cy*Math.sin(th));
@@ -600,6 +659,7 @@ const ESTRELLAS_MAT=(()=>{
     col.push(t<.2?v*.85:v,v*(t>.8?.92:1),t>.8?v*.8:v);
   }
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));
+  ESTRELLAS_GEO=g;
   const m=new T.PointsMaterial({size:2.2,sizeAttenuation:false,vertexColors:true,transparent:true,opacity:0,depthWrite:false,fog:false});
   const e=E('a-entity',{});e.setObject3D('mesh',new T.Points(g,m));
   return m;
@@ -623,6 +683,65 @@ const LUNA_DISC=E('a-circle',{radius:15,position:'0 0 0'},LUNA_GRP);LUNA_DISC.se
 const AGUA=lienzo(256,256,(g,w,h)=>{g.fillStyle='#6c8c98';g.fillRect(0,0,w,h);const r=R(31);for(let i=0;i<260;i++){g.strokeStyle=`rgba(${r()>.5?'205,218,228':'45,68,78'},${.1+r()*.14})`;g.lineWidth=1+r()*1.5;const x=r()*w,y=r()*h,l=8+r()*26;g.beginPath();g.moveTo(x,y);g.lineTo(x+l,y+(r()-.5)*3);g.stroke()}});
 const AGUA_EL=E('a-circle',{radius:440,position:'0 -1.2 0',rotation:'-90 0 0'});
 AGUA_EL.setAttribute('material',{shader:'flat',src:AGUA,repeat:'110 110',color:'#bcc6d2'});
+AFRAME.registerComponent('weather-water-ripples',{
+  init(){
+    const mesh=this.el.getObject3D('mesh');
+    if(!mesh||!mesh.material)throw new Error('No se pudo inicializar el material del río para las ondas de lluvia.');
+    const material=mesh.material,uniforms={
+      uWeatherRainRippleTime:{value:0},
+      uWeatherRainRippleIntensity:{value:0}
+    };
+    const originalCompile=material.onBeforeCompile;
+    material.onBeforeCompile=function(shader){
+      originalCompile.call(this,shader);
+      shader.uniforms.uWeatherRainRippleTime=uniforms.uWeatherRainRippleTime;
+      shader.uniforms.uWeatherRainRippleIntensity=uniforms.uWeatherRainRippleIntensity;
+      shader.vertexShader=shader.vertexShader
+        .replace('#include <common>','#include <common>\nvarying vec3 vWeatherRainRipplePosition;')
+        .replace('#include <begin_vertex>','#include <begin_vertex>\nvWeatherRainRipplePosition=(modelMatrix*vec4(transformed,1.0)).xyz;');
+      shader.fragmentShader=shader.fragmentShader
+        .replace('#include <common>',`#include <common>
+          uniform float uWeatherRainRippleTime;
+          uniform float uWeatherRainRippleIntensity;
+          varying vec3 vWeatherRainRipplePosition;
+          float weatherRippleHash(vec2 p){
+            vec3 p3=fract(vec3(p.xyx)*.1031);
+            p3+=dot(p3,p3.yzx+33.33);
+            return fract((p3.x+p3.y)*p3.z);
+          }`)
+        .replace('#include <color_fragment>',`#include <color_fragment>
+          if(uWeatherRainRippleIntensity>.001){
+            vec2 p=vWeatherRainRipplePosition.xz*1.1;
+            vec2 cell=floor(p);
+            float rippleLight=0.0;
+            for(int y=-1;y<=1;y++){
+              for(int x=-1;x<=1;x++){
+                vec2 id=cell+vec2(float(x),float(y));
+                float seed=weatherRippleHash(id);
+                vec2 center=id+vec2(seed,weatherRippleHash(id+vec2(17.0,31.0)));
+                float age=fract(uWeatherRainRippleTime*.8+seed);
+                float distanceToImpact=length(p-center);
+                float radius=age*.62;
+                float ring=exp(-pow((distanceToImpact-radius)*24.0,2.0))*(1.0-age);
+                float outer=exp(-pow((distanceToImpact-radius-.07)*20.0,2.0))*(1.0-age);
+                rippleLight+=ring-.32*outer;
+              }
+            }
+            diffuseColor.rgb+=vec3(.13,.17,.19)*clamp(rippleLight,-.35,1.0)*uWeatherRainRippleIntensity;
+          }`);
+    };
+    material.needsUpdate=true;
+    this.rippleUniforms=uniforms;
+    this.managerEntity=null;
+  },
+  tick(time){
+    this.rippleUniforms.uWeatherRainRippleTime.value=time*.001;
+    if(!this.managerEntity)this.managerEntity=document.querySelector('[weather-manager]');
+    const manager=this.managerEntity&&this.managerEntity.components['weather-manager'];
+    this.rippleUniforms.uWeatherRainRippleIntensity.value=manager?manager.weights.LLUVIOSO:0;
+  }
+});
+AGUA_EL.setAttribute('weather-water-ripples','');
 
 const BRUMA_AGUA=lienzo(256,256,(g,w,h)=>{const q=g.createRadialGradient(128,128,0,128,128,128);q.addColorStop(0,'rgba(255,255,255,0)');q.addColorStop(.45,'rgba(255,255,255,0)');q.addColorStop(1,'rgba(255,255,255,.85)');g.fillStyle=q;g.fillRect(0,0,w,h)});
 const BRUMA_EL=E('a-circle',{radius:438,position:'0 -1.19 0',rotation:'-90 0 0'});
@@ -1164,7 +1283,7 @@ capaArb(66,JUNCOS,ARC0,ARC1,1,'#e6d6c4');
    {h:19.8, ze:'#101a36',me:'#28345a',ho:'#7a5064',na:'#302938',fog:'#36354c',fn:42,ff:320,ag:'#3e4c5e',rf:'#d2a8b8',ro:.48,nb:'#6c5472',no:.22,is:'#5e5a6c',dc:'#a8a4cc',di:.38,hs:'#4d5c84',hg:'#22222c',hi:.44,ia:.44,ip:.82,fa:.95,noct:.75,solG:.25},
    {h:21.2, ze:'#050a18',me:'#0b162e',ho:'#15233c',na:'#0a1120',fog:'#111c30',fn:40,ff:300,ag:'#1d2f40',rf:'#9cb8e8',ro:.38,nb:'#1c2b48',no:.16,is:'#344354',dc:'#8eaee0',di:.28,hs:'#2b426b',hg:'#121822',hi:.36,ia:.38,ip:.88,fa:1.0,noct:1.0,solG:.0}
  ];
- const cTmp=new T.Color(),cTmp2=new T.Color(),cFog=new T.Color(),cAg=new T.Color(),cRf=new T.Color(),cIs=new T.Color(),cDc=new T.Color(),cHs=new T.Color(),cHg=new T.Color();
+ const cTmp=new T.Color(),cTmp2=new T.Color(),cFog=new T.Color(),cWeatherFog=new T.Color(),cAg=new T.Color(),cRf=new T.Color(),cIs=new T.Color(),cDc=new T.Color(),cHs=new T.Color(),cHg=new T.Color();
  const fOff=new T.Color('#cfc8bc'),fOn=new T.Color('#ffe8b0'),lApag=new T.Color('#b8a484'),lEnc=new T.Color('#ffcf78');
  function lerpKF(h){
    h=((h%24)+24)%24;
@@ -1181,20 +1300,36 @@ capaArb(66,JUNCOS,ARC0,ARC1,1,'#e6d6c4');
    mc(CIELO_SH.uNadir.value,a.na,b.na);
    mc(CIELO_SH.uNubeCol.value,a.nb,b.nb);
    CIELO_SH.uNubeOp.value=mn(a.no,b.no);
-   CIELO_SH.uSolGlow.value=mn(a.solG,b.solG);
+   const cloudFade=Math.max(0,Math.min(1,(CIELO_SH.uWeatherCoverage.value-.35)/.65));
+   const cloudEffect=cloudFade*cloudFade*(3-2*cloudFade);
+   const celestialVisibility=1-.78*cloudEffect;
+   CIELO_SH.uSolGlow.value=mn(a.solG,b.solG)*celestialVisibility;
    mc(cFog,a.fog,b.fog);mc(cAg,a.ag,b.ag);mc(cRf,a.rf,b.rf);mc(cIs,a.is,b.is);mc(cDc,a.dc,b.dc);mc(cHs,a.hs,b.hs);mc(cHg,a.hg,b.hg);
-   return {fn:mn(a.fn,b.fn),ff:mn(a.ff,b.ff),ro:mn(a.ro,b.ro),di:mn(a.di,b.di),hi:mn(a.hi,b.hi),ia:mn(a.ia,b.ia),ip:mn(a.ip,b.ip),fa:mn(a.fa,b.fa),noct:mn(a.noct,b.noct)};
+   return {fn:mn(a.fn,b.fn),ff:mn(a.ff,b.ff),ro:mn(a.ro,b.ro),di:mn(a.di,b.di),hi:mn(a.hi,b.hi),ia:mn(a.ia,b.ia),ip:mn(a.ip,b.ip),fa:mn(a.fa,b.fa),noct:mn(a.noct,b.noct),celestialVisibility};
  }
  AFRAME.registerComponent('ciclo-dia',{
    init(){
      this.luzDir=new T.DirectionalLight('#ffb07a',.65);
      this.luzHemi=new T.HemisphereLight('#d6a08b','#4c423a',.6);
      this.el.object3D.add(this.luzDir,this.luzHemi);
+     this.weatherCurrent={directLight:1,hemisphereLight:1,visibility:1,fogNear:1,skyBrightness:1,skyTint:new T.Color('#ffffff'),fogTint:new T.Color('#ffffff'),waterTint:new T.Color('#ffffff')};
+     this.weatherTarget={directLight:1,hemisphereLight:1,visibility:1,fogNear:1,skyBrightness:1,skyTint:new T.Color('#ffffff'),fogTint:new T.Color('#ffffff'),waterTint:new T.Color('#ffffff')};
      const d=new Date();
      this.hora=d.getHours()+d.getMinutes()/60;
      this.skyEl=document.querySelector('a-sky');
      this.relojEl=document.getElementById('tiempo-reloj');
      this.lastTxt='';
+   },
+   setWeatherTarget(profile){
+     if(!profile)throw new TypeError('Falta el perfil de atmósfera meteorológica.');
+     ['directLight','hemisphereLight','visibility','fogNear','skyBrightness'].forEach(key=>{
+       if(!Number.isFinite(profile[key]))throw new TypeError('Parámetro de atmósfera inválido: '+key);
+       this.weatherTarget[key]=profile[key];
+     });
+     ['skyTint','fogTint','waterTint'].forEach(key=>{
+       if(typeof profile[key]!=='string')throw new TypeError('Color de atmósfera inválido: '+key);
+       this.weatherTarget[key].set(profile[key]);
+     });
    },
    tick(t,dt){
      const d=new Date(),hReal=d.getHours()+d.getMinutes()/60;
@@ -1202,6 +1337,15 @@ capaArb(66,JUNCOS,ARC0,ARC1,1,'#e6d6c4');
      let diff=((obj-this.hora+36)%24)-12;
      if(Math.abs(diff)<.015)this.hora=obj;else this.hora=((this.hora+diff*Math.min(1,(dt||16)*.005))%24+24)%24;
      const h=this.hora,st=lerpKF(h);
+     const weather=this.weatherCurrent,weatherTarget=this.weatherTarget,weatherBlend=Math.min(1,(dt||16)/5000);
+     ['directLight','hemisphereLight','visibility','fogNear','skyBrightness'].forEach(key=>{
+       weather[key]+=(weatherTarget[key]-weather[key])*weatherBlend;
+     });
+     weather.skyTint.lerp(weatherTarget.skyTint,weatherBlend);
+     weather.fogTint.lerp(weatherTarget.fogTint,weatherBlend);
+     weather.waterTint.lerp(weatherTarget.waterTint,weatherBlend);
+     CIELO_SH.uWeatherSkyTint.value.copy(weather.skyTint);
+     CIELO_SH.uWeatherSkyBrightness.value=weather.skyBrightness;
 
      /* Posición del sol (6:00-19:45) y de la luna (19:30-6:30) a lo largo de un arco en el cielo */
      const uSol=(h-6)/13.75,solVis=h>=5.8&&h<=19.9?Math.sin(Math.min(1,Math.max(0,uSol))*Math.PI):0;
@@ -1210,7 +1354,7 @@ capaArb(66,JUNCOS,ARC0,ARC1,1,'#e6d6c4');
      const sr=Math.hypot(sx,sy,sz),snx=sx/sr*415,sny=sy/sr*415,snz=sz/sr*415;
      SOL_GRP.object3D.position.set(snx,solVis>0?sny:-80,snz);
      SOL_GRP.object3D.lookAt(0,0,0);
-     const sOp=Math.min(1,solVis*3.2);
+     const sOp=Math.min(1,solVis*3.2)*st.celestialVisibility;
      [SOL_DISC,SOL_HALO1,SOL_HALO2].forEach((el,k)=>{
        const m=el.getObject3D('mesh');if(!m)return;
        m.material.opacity=k===0?sOp:(k===1?.55*sOp:.75*sOp);
@@ -1223,9 +1367,11 @@ capaArb(66,JUNCOS,ARC0,ARC1,1,'#e6d6c4');
      const mr=Math.hypot(mx,my,mz),mnx=mx/mr*410,mny=my/mr*410,mnz=mz/mr*410;
      LUNA_GRP.object3D.position.set(mnx,lunVis>0?mny:-80,mnz);
      LUNA_GRP.object3D.lookAt(0,0,0);
-     const lOp=Math.min(1,lunVis*3)*st.noct;
+     const lOp=Math.min(1,lunVis*3)*st.noct*st.celestialVisibility;
      [LUNA_DISC,LUNA_HALO].forEach((el,k)=>{const m=el.getObject3D('mesh');if(m)m.material.opacity=k===0?lOp:.42*lOp});
-     ESTRELLAS_MAT.opacity=st.noct*(.84+.12*Math.sin(t*.0014));
+     const starVisibility=st.celestialVisibility;
+     ESTRELLAS_GEO.setDrawRange(0,Math.round(ESTRELLAS_TOTAL*starVisibility));
+     ESTRELLAS_MAT.opacity=st.noct*(.84+.12*Math.sin(t*.0014))*starVisibility;
 
      /* Dirección de brillo en cielo y reflejo sobre el agua */
      const usarLuna=st.noct>.55;
@@ -1234,14 +1380,16 @@ capaArb(66,JUNCOS,ARC0,ARC1,1,'#e6d6c4');
      CIELO_SH.uSolCol.value.copy(cRf);
      const sc=this.el.sceneEl;
      if(sc&&sc.object3D){
-       if(!sc.object3D.fog)sc.object3D.fog=new T.Fog(cFog,st.fn,st.ff);
-       else{sc.object3D.fog.color.copy(cFog);sc.object3D.fog.near=st.fn;sc.object3D.fog.far=st.ff}
+       cWeatherFog.copy(cFog).lerp(weather.fogTint,.28);
+       const fogNear=Math.max(1,st.fn*weather.fogNear),fogFar=Math.max(fogNear+10,st.ff*weather.visibility);
+       if(!sc.object3D.fog)sc.object3D.fog=new T.Fog(cWeatherFog,fogNear,fogFar);
+       else{sc.object3D.fog.color.copy(cWeatherFog);sc.object3D.fog.near=fogNear;sc.object3D.fog.far=fogFar}
      }
      if(this.skyEl){const sm=this.skyEl.getObject3D('mesh');if(sm&&sm.material)sm.material.color.copy(CIELO_SH.uCenit.value)}
 
-     const agM=AGUA_EL.getObject3D('mesh');if(agM)agM.material.color.copy(cAg);
+     const agM=AGUA_EL.getObject3D('mesh');     if(agM)agM.material.color.copy(cAg).multiply(weather.waterTint);
      const brM=BRUMA_EL.getObject3D('mesh');
-     if(brM)brM.material.color.copy(cFog);
+     if(brM)brM.material.color.copy(cWeatherFog);
      const rfM=REFLEJO_EL.getObject3D('mesh');
      if(rfM){rfM.material.color.copy(cRf);rfM.material.opacity=st.ro}
      REFLEJO_PIV.object3D.rotation.y=Math.atan2(az,-ax);
@@ -1253,8 +1401,8 @@ capaArb(66,JUNCOS,ARC0,ARC1,1,'#e6d6c4');
 
      /* Luces direccional y hemisférica exteriores */
      this.luzDir.position.set(ax*.08,Math.max(4,ay*.08),az*.08);
-     this.luzDir.color.copy(cDc);this.luzDir.intensity=st.di;
-     this.luzHemi.color.copy(cHs);this.luzHemi.groundColor.copy(cHg);this.luzHemi.intensity=st.hi;
+     this.luzDir.color.copy(cDc).multiply(weather.skyTint);this.luzDir.intensity=st.di*weather.directLight;
+     this.luzHemi.color.copy(cHs).multiply(weather.skyTint);this.luzHemi.groundColor.copy(cHg).multiply(weather.fogTint);this.luzHemi.intensity=st.hi*weather.hemisphereLight;
 
      /* Luces interiores del museo (encendidas al atardecer y la noche) */
      if(window.__lucesMuseo){
@@ -1344,7 +1492,802 @@ cargarSpriteSabalo();
 
 </script>
 <script>
-/* 05-interaccion.js: cartela por cercanía, visor de imagen/video, clic sobre las obras, audio por proximidad y botones.
+/* Clasificación independiente de los datos meteorológicos de Open-Meteo. */
+(function (root) {
+  const RAIN_WMO_CODES = [
+    [51, 67],
+    [80, 82],
+    [95, 99]
+  ];
+  const SNOW_WMO_CODES = [
+    [71, 77],
+    [85, 86]
+  ];
+  const RAIN_THRESHOLD_MM = 0.1;
+  const CLOUD_THRESHOLD_PERCENT = 55;
+
+  function inRanges(value, ranges) {
+    return ranges.some(range => value >= range[0] && value <= range[1]);
+  }
+
+  function finite(value) {
+    return typeof value === 'number' && Number.isFinite(value);
+  }
+
+  function classify(current) {
+    const data = current || {};
+    const code = finite(data.weather_code) ? data.weather_code : null;
+    const rain = finite(data.rain) ? data.rain : 0;
+    const precipitation = finite(data.precipitation) ? data.precipitation : 0;
+    const cloud = finite(data.cloud_cover) ? data.cloud_cover : null;
+
+    if (code !== null && inRanges(code, RAIN_WMO_CODES)) return 'LLUVIOSO';
+    if (code === null || !inRanges(code, SNOW_WMO_CODES)) {
+      if (rain >= RAIN_THRESHOLD_MM || precipitation >= RAIN_THRESHOLD_MM) return 'LLUVIOSO';
+    }
+
+    if (code === 3 || code === 45 || code === 48) return 'NUBLADO';
+    if (cloud !== null && cloud >= CLOUD_THRESHOLD_PERCENT) return 'NUBLADO';
+    if (code !== null && code >= 0 && code <= 2) return 'SOLEADO';
+    if (code !== null && inRanges(code, SNOW_WMO_CODES)) return 'NUBLADO';
+
+    return 'NUBLADO';
+  }
+
+  root.MuseoWeatherClassifier = Object.freeze({ classify });
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* Servicio meteorológico Open-Meteo. Publica el estado en window y con un evento. */
+(function (root) {
+  const API_URL = 'https://api.open-meteo.com/v1/forecast';
+  const CACHE_KEY = 'museo.open-meteo.goya.v1';
+  const REFRESH_INTERVAL_MS = 15 * 60 * 1000;
+  const REQUEST_TIMEOUT_MS = 12000;
+  const CURRENT_FIELDS = [
+    'weather_code',
+    'temperature_2m',
+    'relative_humidity_2m',
+    'precipitation',
+    'rain',
+    'cloud_cover',
+    'wind_speed_10m',
+    'wind_direction_10m',
+    'is_day'
+  ];
+
+  function isFiniteNumber(value) {
+    return typeof value === 'number' && Number.isFinite(value);
+  }
+
+  function normalizeCurrent(value) {
+    if (!value || typeof value !== 'object') throw new Error('La respuesta no contiene datos meteorológicos actuales.');
+    if (!Number.isInteger(value.weather_code)) throw new Error('La respuesta no contiene un weather_code válido.');
+    if (value.is_day !== 0 && value.is_day !== 1) throw new Error('La respuesta no contiene un valor is_day válido.');
+
+    const current = { weather_code: value.weather_code, is_day: value.is_day };
+    CURRENT_FIELDS.forEach(field => {
+      if (field === 'weather_code' || field === 'is_day') return;
+      const fieldValue = value[field];
+      if (fieldValue !== null && !isFiniteNumber(fieldValue)) {
+        throw new Error('La respuesta contiene un valor inválido para ' + field + '.');
+      }
+      current[field] = fieldValue;
+    });
+    return current;
+  }
+
+  function fallbackCurrent() {
+    return {
+      weather_code: null,
+      temperature_2m: null,
+      relative_humidity_2m: null,
+      precipitation: 0,
+      rain: 0,
+      cloud_cover: null,
+      wind_speed_10m: null,
+      wind_direction_10m: null,
+      is_day: new Date().getHours() >= 6 && new Date().getHours() < 20 ? 1 : 0
+    };
+  }
+
+  function readCache() {
+    try {
+      const raw = root.localStorage.getItem(CACHE_KEY);
+      if (!raw) return null;
+      const cached = JSON.parse(raw);
+      if (!cached || typeof cached.fetchedAt !== 'string') throw new Error('El formato de la caché meteorológica no es válido.');
+      return { current: normalizeCurrent(cached.current), fetchedAt: cached.fetchedAt };
+    } catch (error) {
+      console.warn('[weather] No se pudo leer la caché meteorológica:', error);
+      return null;
+    }
+  }
+
+  function writeCache(current, fetchedAt) {
+    try {
+      root.localStorage.setItem(CACHE_KEY, JSON.stringify({ current, fetchedAt }));
+    } catch (error) {
+      console.warn('[weather] No se pudo guardar la caché meteorológica:', error);
+    }
+  }
+
+  function createWeatherService(options) {
+    const settings = options || {};
+    const intervalMs = settings.intervalMs || REFRESH_INTERVAL_MS;
+    let timer = null;
+    let inFlight = null;
+    let cached = readCache();
+    const initialCurrent = cached ? cached.current : fallbackCurrent();
+    let snapshot = {
+      current: initialCurrent,
+      condition: root.MuseoWeatherClassifier.classify(initialCurrent),
+      source: cached ? 'cache' : 'fallback',
+      fetchedAt: cached ? cached.fetchedAt : null,
+      receivedAt: null,
+      error: null
+    };
+    root.museoWeatherSnapshot = snapshot;
+
+    function publish(next) {
+      snapshot = next;
+      root.museoWeatherSnapshot = snapshot;
+      root.dispatchEvent(new CustomEvent('museo-weather-update', { detail: snapshot }));
+      if (typeof settings.onUpdate === 'function') settings.onUpdate(snapshot);
+    }
+
+    async function fetchCurrent() {
+      const query = new URLSearchParams({
+        latitude: '-29.14',
+        longitude: '-59.26',
+        current: CURRENT_FIELDS.join(','),
+        timezone: 'America/Argentina/Cordoba'
+      });
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+      try {
+        const response = await fetch(API_URL + '?' + query.toString(), {
+          method: 'GET',
+          cache: 'no-store',
+          signal: controller.signal
+        });
+        if (!response.ok) throw new Error('Open-Meteo respondió HTTP ' + response.status + '.');
+        const payload = await response.json();
+        return normalizeCurrent(payload.current);
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+
+    function refresh() {
+      if (inFlight) return inFlight;
+      inFlight = (async function () {
+        try {
+          const current = await fetchCurrent();
+          const fetchedAt = new Date().toISOString();
+          cached = { current, fetchedAt };
+          writeCache(current, fetchedAt);
+          publish({
+            current,
+            condition: root.MuseoWeatherClassifier.classify(current),
+            source: 'network',
+            fetchedAt,
+            receivedAt: fetchedAt,
+            error: null
+          });
+        } catch (error) {
+          const message = error && error.name === 'AbortError'
+            ? 'La consulta a Open-Meteo superó el tiempo de espera.'
+            : (error && error.message ? error.message : 'No se pudo consultar Open-Meteo.');
+          console.warn('[weather] Falló la actualización del clima:', message);
+          const current = cached ? cached.current : fallbackCurrent();
+          publish({
+            current,
+            condition: root.MuseoWeatherClassifier.classify(current),
+            source: cached ? 'cache' : 'fallback',
+            fetchedAt: cached ? cached.fetchedAt : null,
+            receivedAt: new Date().toISOString(),
+            error: message
+          });
+          if (typeof settings.onError === 'function') settings.onError(message, snapshot);
+        } finally {
+          inFlight = null;
+        }
+        return snapshot;
+      })();
+      return inFlight;
+    }
+
+    function start() {
+      if (timer !== null) return;
+      if (cached) publish(snapshot);
+      refresh();
+      timer = setInterval(refresh, intervalMs);
+    }
+
+    function stop() {
+      if (timer !== null) clearInterval(timer);
+      timer = null;
+    }
+
+    return Object.freeze({
+      start,
+      stop,
+      refresh,
+      getSnapshot: () => snapshot
+    });
+  }
+
+  root.MuseoWeatherService = Object.freeze({ create: createWeatherService });
+  root.museoWeatherService = createWeatherService();
+  root.museoWeatherService.start();
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* Movimiento y perfiles de nubes sobre el domo procedural existente. */
+(function (root) {
+  const T = AFRAME.THREE;
+  const shadow = new T.Color();
+  const mixedShadow = new T.Color(0, 0, 0);
+  const stateNames = ['SOLEADO', 'SEMINUBLADO', 'NUBLADO', 'LLUVIOSO'];
+  const qualityOctaves = { low: 2, medium: 3, high: 4 };
+  const profiles = {
+    SOLEADO: { coverage: 0.24, opacity: 0.32, density: 0.7, shadow: '#dce5ec' },
+    SEMINUBLADO: { coverage: 0.72, opacity: 0.82, density: 0.88, shadow: '#87939f' },
+    NUBLADO: { coverage: 1, opacity: 0.88, density: 1, shadow: '#87939f' },
+    LLUVIOSO: { coverage: 1, opacity: 1, density: 1, shadow: '#465360' }
+  };
+  let windX = 0;
+  let windZ = 0;
+  let targetWindX = 0;
+  let targetWindZ = 0;
+
+  function applyBlend(weights) {
+    let total = 0;
+    for (let i = 0; i < stateNames.length; i++) total += weights[stateNames[i]] || 0;
+    if (!Number.isFinite(total) || total <= 0) throw new TypeError('Se requiere una mezcla climática válida.');
+    mixedShadow.setRGB(0, 0, 0);
+    let coverage = 0, opacity = 0, density = 0;
+    for (let i = 0; i < stateNames.length; i++) {
+      const name = stateNames[i];
+      const weight = (weights[name] || 0) / total;
+      const profile = profiles[name];
+      coverage += profile.coverage * weight;
+      opacity += profile.opacity * weight;
+      density += profile.density * weight;
+      mixedShadow.add(shadow.set(profile.shadow).multiplyScalar(weight));
+    }
+    CIELO_SH.uWeatherCoverage.value = coverage;
+    CIELO_SH.uWeatherCloudOpacity.value = opacity;
+    CIELO_SH.uWeatherCloudDensity.value = density;
+    CIELO_SH.uWeatherCloudShadow.value.copy(mixedShadow);
+  }
+
+  function applyProfile(state) {
+    if (!profiles[state]) throw new Error('Estado climático no reconocido: ' + state);
+    const weights = { SOLEADO: 0, SEMINUBLADO: 0, NUBLADO: 0, LLUVIOSO: 0 };
+    weights[state] = 1;
+    applyBlend(weights);
+  }
+
+  function setWind(directionDegrees, speed) {
+    if (!Number.isFinite(directionDegrees) || !Number.isFinite(speed)) {
+      throw new TypeError('La dirección y velocidad del viento deben ser numéricas.');
+    }
+    const radians = (directionDegrees * Math.PI) / 180;
+    const strength = Math.min(1, Math.max(0, speed / 40));
+    targetWindX = -Math.sin(radians) * strength * 0.12;
+    targetWindZ = -Math.cos(radians) * strength * 0.12;
+  }
+
+  function setQuality(level) {
+    const octaves = qualityOctaves[level];
+    if (!octaves) throw new Error('Calidad de nubes no reconocida: ' + level);
+    CIELO_SH.uWeatherCloudOctaves.value = octaves;
+  }
+
+  AFRAME.registerComponent('weather-cloud-motion', {
+    tick(time, delta) {
+      const blend = Math.min(1, (delta || 16) / 1400);
+      windX += (targetWindX - windX) * blend;
+      windZ += (targetWindZ - windZ) * blend;
+      CIELO_SH.uWeatherWind.value.set(windX, windZ);
+      CIELO_SH.uWeatherCloudTime.value = time * 0.000012;
+    }
+  });
+
+  root.MuseoWeatherClouds = Object.freeze({
+    applyProfile,
+    applyBlend,
+    setWind,
+    setQuality,
+    profiles: Object.freeze(profiles)
+  });
+  E('a-entity', { 'weather-cloud-motion': '' });
+})(window);
+
+</script>
+<script>
+/* Lluvia espacial: una geometría Points, con movimiento de gotas en GPU. */
+(function (root) {
+  const T = AFRAME.THREE;
+  const MAX_DROPS = 4800;
+  const QUALITY_COUNTS = { low: 900, medium: 2500, high: MAX_DROPS };
+  const AREA_HEIGHT = 24;
+  const AREA_X = 19;
+  const AREA_Z = 15;
+  const random = R(87123);
+
+  function makeRainGeometry() {
+    const positions = new Float32Array(MAX_DROPS * 3);
+    const sizes = new Float32Array(MAX_DROPS);
+    const speeds = new Float32Array(MAX_DROPS);
+    const phases = new Float32Array(MAX_DROPS);
+    const visibility = new Float32Array(MAX_DROPS);
+    const opacity = new Float32Array(MAX_DROPS);
+
+    for (let i = 0; i < MAX_DROPS; i++) {
+      const zone = i % 4;
+      let x, z;
+      if (zone === 0) {
+        x = (random() * 2 - 1) * AREA_X;
+        z = -6.5 - random() * (AREA_Z - 6.5);
+      } else if (zone === 1) {
+        x = (random() * 2 - 1) * AREA_X;
+        z = 6.5 + random() * (AREA_Z - 6.5);
+      } else if (zone === 2) {
+        x = 11.5 + random() * (AREA_X - 11.5);
+        z = (random() * 2 - 1) * 6.5;
+      } else {
+        x = -11.5 - random() * (AREA_X - 11.5);
+        z = (random() * 2 - 1) * 6.5;
+      }
+
+      const offset = i * 3;
+      positions[offset] = x;
+      positions[offset + 1] = random() * AREA_HEIGHT;
+      positions[offset + 2] = z;
+      sizes[i] = 0.55 + random() * 0.9;
+      speeds[i] = 0.72 + random() * 0.72;
+      phases[i] = random();
+      visibility[i] = random();
+      opacity[i] = 0.28 + random() * 0.72;
+    }
+
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute('position', new T.BufferAttribute(positions, 3));
+    geometry.setAttribute('aSize', new T.BufferAttribute(sizes, 1));
+    geometry.setAttribute('aSpeed', new T.BufferAttribute(speeds, 1));
+    geometry.setAttribute('aPhase', new T.BufferAttribute(phases, 1));
+    geometry.setAttribute('aVisibility', new T.BufferAttribute(visibility, 1));
+    geometry.setAttribute('aOpacity', new T.BufferAttribute(opacity, 1));
+    geometry.setDrawRange(0, QUALITY_COUNTS.medium);
+    return geometry;
+  }
+
+  function createRainMaterial() {
+    return new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: {
+        uRainTime: { value: 0 },
+        uIntensity: { value: 0 },
+        uDensity: { value: 0.72 },
+        uDropSize: { value: 1 },
+        uWind: { value: new T.Vector2(0, 0) },
+        uHeight: { value: AREA_HEIGHT },
+        uColor: { value: new T.Color('#dce7f0') }
+      },
+      vertexShader: `
+        attribute float aSize;
+        attribute float aSpeed;
+        attribute float aPhase;
+        attribute float aVisibility;
+        attribute float aOpacity;
+        uniform float uRainTime;
+        uniform float uIntensity;
+        uniform float uDensity;
+        uniform float uDropSize;
+        uniform float uHeight;
+        uniform vec2 uWind;
+        varying float vAlpha;
+        varying float vSlant;
+        void main() {
+          vec3 p = position;
+          float travel = mod(uRainTime * aSpeed + aPhase * uHeight, uHeight);
+          p.y = mod(position.y - travel + uHeight, uHeight) - 1.2;
+          float heightRatio = (p.y + 1.2) / uHeight;
+          float fallProgress = travel / uHeight;
+          p.xz += uWind * fallProgress * 5.0;
+          vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+          vec3 windView = mat3(viewMatrix) * vec3(uWind.x, 0.0, uWind.y);
+          float depth = max(1.0, -mvPosition.z);
+          float size = aSize * uDropSize * 170.0 / depth;
+          gl_PointSize = clamp(size, 1.0, 14.0);
+          gl_Position = projectionMatrix * mvPosition;
+          float inDensity = step(aVisibility, uDensity);
+          float depthFade = 1.0 - smoothstep(75.0, 125.0, depth);
+          float resetFade = smoothstep(0.0, 0.025, heightRatio) * (1.0 - smoothstep(0.9, 1.0, heightRatio));
+          vAlpha = inDensity * aOpacity * uIntensity * depthFade * resetFade;
+          vSlant = clamp(windView.x * 0.45, -0.5, 0.5);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        varying float vAlpha;
+        varying float vSlant;
+        void main() {
+          vec2 uv = gl_PointCoord - 0.5;
+          uv.x += vSlant * uv.y;
+          float line = exp(-uv.x * uv.x * 64.0);
+          float ends = smoothstep(-0.5, -0.32, uv.y) * (1.0 - smoothstep(0.20, 0.5, uv.y));
+          float alpha = line * ends * vAlpha * 0.7;
+          if (alpha < 0.01) discard;
+          gl_FragColor = vec4(uColor, alpha);
+        }
+      `
+    });
+  }
+
+  function clamp(value, min, max) {
+    return Math.min(max, Math.max(min, value));
+  }
+
+  AFRAME.registerComponent('weather-rain', {
+    init() {
+      this.geometry = makeRainGeometry();
+      this.material = createRainMaterial();
+      this.points = new T.Points(this.geometry, this.material);
+      this.points.frustumCulled = false;
+      this.el.setObject3D('weather-rain', this.points);
+      this.current = { intensity: 0, density: 0.72, speed: 1, size: 1, windX: 0, windZ: 0 };
+      this.target = Object.assign({}, this.current);
+      this.blend = 0;
+      this.rainTime = 0;
+    },
+    updateTarget(settings) {
+      const value = settings || {};
+      if (value.intensity !== undefined) this.target.intensity = clamp(value.intensity, 0, 1);
+      if (value.density !== undefined) this.target.density = clamp(value.density, 0, 1);
+      if (value.speed !== undefined) this.target.speed = clamp(value.speed, 0.1, 4);
+      if (value.size !== undefined) this.target.size = clamp(value.size, 0.25, 3);
+      if (value.windX !== undefined) this.target.windX = clamp(value.windX, -1, 1);
+      if (value.windZ !== undefined) this.target.windZ = clamp(value.windZ, -1, 1);
+    },
+    setQuality(level) {
+      const count = QUALITY_COUNTS[level];
+      if (!count) throw new Error('Calidad de lluvia no reconocida: ' + level);
+      this.geometry.setDrawRange(0, count);
+    },
+    tick(time, delta) {
+      this.blend = Math.min(1, (delta || 16) / 650);
+      this.current.intensity += (this.target.intensity - this.current.intensity) * this.blend;
+      this.current.density += (this.target.density - this.current.density) * this.blend;
+      this.current.speed += (this.target.speed - this.current.speed) * this.blend;
+      this.current.size += (this.target.size - this.current.size) * this.blend;
+      this.current.windX += (this.target.windX - this.current.windX) * this.blend;
+      this.current.windZ += (this.target.windZ - this.current.windZ) * this.blend;
+      const u = this.material.uniforms;
+      this.rainTime += Math.min(50, Math.max(0, delta || 16)) * 0.001 * this.current.speed;
+      u.uRainTime.value = this.rainTime;
+      u.uIntensity.value = this.current.intensity;
+      u.uDensity.value = this.current.density;
+      u.uDropSize.value = this.current.size;
+      u.uWind.value.set(this.current.windX, this.current.windZ);
+    },
+    remove() {
+      this.el.removeObject3D('weather-rain');
+      this.geometry.dispose();
+      this.material.dispose();
+    }
+  });
+
+  AFRAME.registerComponent('weather-window-rain', {
+    init() {
+      const width = MUSEO.ventana.semiancho * 2;
+      const height = MUSEO.ventana.y1 - MUSEO.ventana.y0;
+      const count = 64;
+      const positions = new Float32Array(count * 3);
+      const sizes = new Float32Array(count);
+      const speeds = new Float32Array(count);
+      const phases = new Float32Array(count);
+      const opacities = new Float32Array(count);
+      for (let i = 0; i < count; i++) {
+        const offset = i * 3;
+        positions[offset] = (random() * 2 - 1) * (width * 0.5 - 0.08);
+        positions[offset + 1] = random() * height;
+        positions[offset + 2] = 0.015;
+        sizes[i] = 0.75 + random() * 0.9;
+        speeds[i] = 0.12 + random() * 0.28;
+        phases[i] = random();
+        opacities[i] = 0.35 + random() * 0.65;
+      }
+
+      this.geometry = new T.BufferGeometry();
+      this.geometry.setAttribute('position', new T.BufferAttribute(positions, 3));
+      this.geometry.setAttribute('aSize', new T.BufferAttribute(sizes, 1));
+      this.geometry.setAttribute('aSpeed', new T.BufferAttribute(speeds, 1));
+      this.geometry.setAttribute('aPhase', new T.BufferAttribute(phases, 1));
+      this.geometry.setAttribute('aOpacity', new T.BufferAttribute(opacities, 1));
+      this.material = new T.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: {
+          uTime: { value: 0 },
+          uIntensity: { value: 0 },
+          uHeight: { value: height },
+          uColor: { value: new T.Color('#e8f7ff') }
+        },
+        vertexShader: `
+          attribute float aSize;
+          attribute float aSpeed;
+          attribute float aPhase;
+          attribute float aOpacity;
+          uniform float uTime;
+          uniform float uIntensity;
+          uniform float uHeight;
+          varying float vAlpha;
+          void main() {
+            vec3 p = position;
+            float travel = mod(uTime * aSpeed + aPhase * uHeight, uHeight);
+            p.y = mod(position.y - travel + uHeight, uHeight) - uHeight * 0.5;
+            float heightRatio = (p.y + uHeight * 0.5) / uHeight;
+            float edgeFade = smoothstep(0.0, 0.035, heightRatio) * (1.0 - smoothstep(0.9, 1.0, heightRatio));
+            vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+            float depth = max(1.0, -mvPosition.z);
+            gl_PointSize = clamp(aSize * 80.0 / depth, 2.0, 14.0);
+            gl_Position = projectionMatrix * mvPosition;
+            vAlpha = aOpacity * uIntensity * edgeFade;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uColor;
+          varying float vAlpha;
+          void main() {
+            vec2 uv = gl_PointCoord - 0.5;
+            float radius = length(vec2(uv.x * 2.0, uv.y * 1.1));
+            float bead = 1.0 - smoothstep(0.18, 0.48, radius);
+            float streak = exp(-uv.x * uv.x * 220.0) * (1.0 - smoothstep(-0.35, 0.2, uv.y));
+            float highlight = exp(-pow((uv.x + 0.12) * 18.0, 2.0) - pow((uv.y + 0.12) * 9.0, 2.0));
+            float alpha = (bead * 0.35 + streak * 0.28 + highlight * 0.2) * vAlpha;
+            if (alpha < 0.01) discard;
+            gl_FragColor = vec4(uColor, alpha);
+          }
+        `
+      });
+      this.points = new T.Points(this.geometry, this.material);
+      this.points.frustumCulled = false;
+      this.el.setObject3D('weather-window-rain', this.points);
+      this.managerEntity = null;
+    },
+    tick(time) {
+      this.material.uniforms.uTime.value = time * 0.001;
+      if (!this.managerEntity) this.managerEntity = document.querySelector('[weather-manager]');
+      const manager = this.managerEntity && this.managerEntity.components['weather-manager'];
+      this.material.uniforms.uIntensity.value = manager ? manager.weights.LLUVIOSO : 0;
+    },
+    remove() {
+      this.el.removeObject3D('weather-window-rain');
+      this.geometry.dispose();
+      this.material.dispose();
+    }
+  });
+
+  const rainEntity = E('a-entity', { 'weather-rain': '' });
+  const windowPane = document.getElementById('ventanal');
+  if (!windowPane) throw new Error('No se encontró el ventanal para mostrar las gotas de lluvia.');
+  windowPane.setAttribute('weather-window-rain', '');
+  root.MuseoWeatherRain = Object.freeze({
+    setTarget(settings) {
+      const component = rainEntity.components['weather-rain'];
+      if (!component) throw new Error('El componente de lluvia todavía no está inicializado.');
+      const value = settings || {};
+      ['intensity', 'density', 'speed', 'size', 'windX', 'windZ'].forEach(key => {
+        if (value[key] !== undefined && !Number.isFinite(value[key])) {
+          throw new TypeError('El parámetro ' + key + ' debe ser numérico.');
+        }
+      });
+      component.updateTarget(value);
+    },
+    setQuality(level) {
+      const component = rainEntity.components['weather-rain'];
+      if (!component) throw new Error('El componente de lluvia todavía no está inicializado.');
+      component.setQuality(level);
+    },
+    qualityCounts: Object.freeze(Object.assign({}, QUALITY_COUNTS))
+  });
+})(window);
+
+</script>
+<script>
+/* Perfil ambiental compuesto con el ciclo solar existente. */
+(function (root) {
+  const profiles = {
+    SOLEADO: {
+      directLight: 1,
+      hemisphereLight: 1,
+      visibility: 1,
+      fogNear: 1,
+      skyBrightness: 1,
+      skyTint: '#ffffff',
+      fogTint: '#ffffff',
+      waterTint: '#ffffff'
+    },
+    SEMINUBLADO: {
+      directLight: 0.78,
+      hemisphereLight: 0.94,
+      visibility: 0.86,
+      fogNear: 0.92,
+      skyBrightness: 0.94,
+      skyTint: '#e5ebf0',
+      fogTint: '#e1e8ed',
+      waterTint: '#e4e9ed'
+    },
+    NUBLADO: {
+      directLight: 0.78,
+      hemisphereLight: 0.94,
+      visibility: 0.86,
+      fogNear: 0.92,
+      skyBrightness: 0.94,
+      skyTint: '#e5ebf0',
+      fogTint: '#e1e8ed',
+      waterTint: '#e4e9ed'
+    },
+    LLUVIOSO: {
+      directLight: 0.66,
+      hemisphereLight: 0.84,
+      visibility: 0.72,
+      fogNear: 0.78,
+      skyBrightness: 0.88,
+      skyTint: '#c5cfd8',
+      fogTint: '#c6d0d8',
+      waterTint: '#cbd3d9'
+    }
+  };
+
+  function setProfile(state) {
+    const profile = profiles[state];
+    if (!profile) throw new Error('Estado climático no reconocido: ' + state);
+    const entity = document.querySelector('[ciclo-dia]');
+    const cycle = entity && entity.components['ciclo-dia'];
+    if (!cycle) throw new Error('El ciclo día/noche no está disponible para aplicar el clima.');
+    cycle.setWeatherTarget(profile);
+  }
+
+  root.MuseoWeatherAtmosphere = Object.freeze({
+    setProfile,
+    profiles: Object.freeze(profiles)
+  });
+})(window);
+
+</script>
+<script>
+/* Orquesta datos, modo manual, perfiles y transiciones del clima. */
+(function (root) {
+  const STATES = ['SOLEADO', 'SEMINUBLADO', 'NUBLADO', 'LLUVIOSO'];
+  const TRANSITION_MS = 9000;
+  const RAIN_STRENGTH = 0.9;
+
+  function oneHot(state) {
+    const weights = { SOLEADO: 0, SEMINUBLADO: 0, NUBLADO: 0, LLUVIOSO: 0 };
+    weights[state] = 1;
+    return weights;
+  }
+
+  function smoothstep(value) {
+    return value * value * (3 - 2 * value);
+  }
+
+  function detectQuality() {
+    const cores = navigator.hardwareConcurrency || 0;
+    const memory = navigator.deviceMemory || 0;
+    const smallViewport = Math.min(window.innerWidth, window.innerHeight) < 640;
+    if (smallViewport || (cores > 0 && cores <= 4) || (memory > 0 && memory <= 4)) return 'low';
+    if (cores >= 8 && memory >= 8 && window.innerWidth >= 1440) return 'high';
+    return 'medium';
+  }
+
+  AFRAME.registerComponent('weather-manager', {
+    init() {
+      this.mode = 'AUTO';
+      this.snapshot = root.museoWeatherService.getSnapshot();
+      this.targetState = STATES.includes(this.snapshot.condition) ? this.snapshot.condition : 'NUBLADO';
+      this.weights = oneHot(this.targetState);
+      this.transitionFrom = Object.assign({}, this.weights);
+      this.transitionTo = Object.assign({}, this.weights);
+      this.transitionElapsed = TRANSITION_MS;
+      this.rainTarget = { intensity: 0, density: 0.18, speed: 0.9, size: 0.85, windX: 0, windZ: 0 };
+
+      this.modeButtons = document.getElementById('clima-ui');
+
+      this.onModeClick = event => {
+        const button = event.target.closest('button[data-clima]');
+        if (button) this.setMode(button.dataset.clima);
+      };
+      this.onWeatherUpdate = event => this.setSnapshot(event.detail);
+      this.modeButtons.addEventListener('click', this.onModeClick);
+      root.addEventListener('museo-weather-update', this.onWeatherUpdate);
+
+      this.quality = detectQuality();
+      root.MuseoWeatherClouds.setQuality(this.quality);
+      root.MuseoWeatherRain.setQuality(this.quality);
+      root.MuseoWeatherClouds.applyBlend(this.weights);
+      root.MuseoWeatherAtmosphere.setProfile(this.targetState);
+      this.setWindFromSnapshot();
+      this.updateButtons();
+      this.applyEffects();
+    },
+    setSnapshot(snapshot) {
+      if (!snapshot || !snapshot.current) throw new TypeError('La actualización meteorológica no es válida.');
+      this.snapshot = snapshot;
+      if (this.mode === 'AUTO') this.setTargetState(snapshot.condition);
+      this.setWindFromSnapshot();
+    },
+    updateButtons() {
+      this.modeButtons.querySelectorAll('button[data-clima]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.clima === this.mode));
+      });
+    },
+    setMode(mode) {
+      if (mode !== 'AUTO' && !STATES.includes(mode)) throw new Error('Modo climático no reconocido: ' + mode);
+      this.mode = mode;
+      this.setTargetState(mode === 'AUTO' ? this.snapshot.condition : mode);
+      this.updateButtons();
+    },
+    setTargetState(state) {
+      if (!STATES.includes(state)) state = 'NUBLADO';
+      if (state === this.targetState) return;
+      this.targetState = state;
+      this.transitionFrom = Object.assign({}, this.weights);
+      this.transitionTo = oneHot(state);
+      this.transitionElapsed = 0;
+      root.MuseoWeatherAtmosphere.setProfile(state);
+    },
+    setWindFromSnapshot() {
+      const current = this.snapshot.current;
+      const direction = Number.isFinite(current.wind_direction_10m) ? current.wind_direction_10m : 0;
+      const speed = Number.isFinite(current.wind_speed_10m) ? current.wind_speed_10m : 0;
+      const angle = direction * Math.PI / 180;
+      const strength = Math.min(1, Math.max(0, speed / 40));
+      this.wind = { x: -Math.sin(angle) * strength, z: -Math.cos(angle) * strength };
+      root.MuseoWeatherClouds.setWind(direction, speed);
+    },
+    applyEffects() {
+      const rainy = this.weights.LLUVIOSO;
+      root.MuseoWeatherClouds.applyBlend(this.weights);
+      this.rainTarget.intensity = rainy * RAIN_STRENGTH;
+      this.rainTarget.density = 0.18 + rainy * 0.82;
+      this.rainTarget.speed = 0.9 + rainy * 0.7;
+      this.rainTarget.size = 0.85 - rainy * 0.25;
+      this.rainTarget.windX = this.wind.x;
+      this.rainTarget.windZ = this.wind.z;
+      root.MuseoWeatherRain.setTarget(this.rainTarget);
+    },
+    tick(time, delta) {
+      if (this.transitionElapsed < TRANSITION_MS) {
+        this.transitionElapsed = Math.min(TRANSITION_MS, this.transitionElapsed + (delta || 16));
+        const progress = smoothstep(this.transitionElapsed / TRANSITION_MS);
+        STATES.forEach(state => {
+          this.weights[state] = this.transitionFrom[state] +
+            (this.transitionTo[state] - this.transitionFrom[state]) * progress;
+        });
+      }
+      this.applyEffects();
+    },
+    remove() {
+      this.modeButtons.removeEventListener('click', this.onModeClick);
+      root.removeEventListener('museo-weather-update', this.onWeatherUpdate);
+    }
+  });
+
+  E('a-entity', { 'weather-manager': '' });
+})(window);
+
+</script>
+<script>
+/* 05-interaccion.js: cartela por cercanía, visor de imagen/video, clic sobre las obras, audio ambiental y botones.
    Se carga al final. Usa: lista, PIEZAS, cuadroV, ampliada, pintarV (03), MUSEO.audio, AUDIO_B64 y AUDIO_RIO_B64 (datos/audio.js),
    y los ids del DOM: cam, ayuda, entrar, cartela, c-titulo, c-autor, c-texto, c-hint, avanzar, sonido, visor, v-*, aviso. */
 /* Cartela por cercanía */
@@ -1515,7 +2458,7 @@ let bajada=null,tmov=0;
 document.addEventListener('pointerdown',e=>{bajada={x:e.clientX,y:e.clientY}});
 document.addEventListener('pointerup',e=>{
   if(!bajada||abierto)return;const d=Math.hypot(e.clientX-bajada.x,e.clientY-bajada.y);bajada=null;
-  if(d>6||e.target.closest('#ayuda,#cartela,#avanzar,#visor,#sonido,#tiempo-ui'))return;
+  if(d>6||e.target.closest('#ayuda,#cartela,#avanzar,#visor,#sonido,#tiempo-ui,#clima-ui'))return;
   const pez=elegirPez(e.clientX,e.clientY);if(pez){abrirPez(pez.especie);return}
   const i=elegir(e.clientX,e.clientY);
   if(i>=0)abrir(i);else if(i===-2)abrirJuego();
@@ -1533,11 +2476,28 @@ PECES_RIO.forEach(pez=>{
   pez.el.addEventListener('click',()=>{if(!abierto)abrirPez(pez.especie)});
 });
 
-/* Sonido ambiente de la fotografía: se oye más cuanto más cerca */
+/* Audio ambiental por proximidad y lluvia tenue según el perfil climático */
 const fotoIdx=PIEZAS.findIndex(o=>o.e==='foto');
 const D_MAX=MUSEO.audio.distMax,D_MIN=MUSEO.audio.distMin,GAIN_MAX=MUSEO.audio.gainBosque,GAIN_RIO=MUSEO.audio.gainRio;
-let actx=null,ganancia=null,ganancia2=null,sonidoOn=true;
+let actx=null,ganancia=null,ganancia2=null,gananciaLluvia=null,fuenteLluvia=null,sonidoOn=true;
 const bSonido=document.getElementById('sonido');
+function iniciarSonidoLluvia(){
+  const sampleRate=actx.sampleRate,length=sampleRate*4,fade=Math.floor(sampleRate*.08);
+  const noise=new Float32Array(length);
+  for(let i=0;i<length;i++)noise[i]=Math.random()*2-1;
+  const loopLength=length-fade,buffer=actx.createBuffer(1,loopLength,sampleRate),data=buffer.getChannelData(0);
+  for(let i=0;i<fade;i++){
+    const phase=i/(fade-1),tail=Math.cos(phase*Math.PI*.5),head=Math.sin(phase*Math.PI*.5);
+    data[i]=noise[length-fade+i]*tail+noise[i]*head;
+  }
+  for(let i=fade;i<loopLength;i++)data[i]=noise[i];
+  const high=actx.createBiquadFilter();high.type='highpass';high.frequency.value=300;
+  const low=actx.createBiquadFilter();low.type='lowpass';low.frequency.value=2400;
+  fuenteLluvia=actx.createBufferSource();fuenteLluvia.buffer=buffer;fuenteLluvia.loop=true;
+  gananciaLluvia=actx.createGain();gananciaLluvia.gain.value=0;
+  fuenteLluvia.connect(high);high.connect(low);low.connect(gananciaLluvia);gananciaLluvia.connect(actx.destination);
+  fuenteLluvia.start();
+}
 function iniciarAudio(){
   if(actx||fotoIdx<0)return;
   try{
@@ -1547,7 +2507,8 @@ function iniciarAudio(){
     actx.decodeAudioData(u.buffer,buf=>{const f=actx.createBufferSource();f.buffer=buf;f.loop=true;f.connect(ganancia);f.start();bSonido.hidden=false},()=>{});
     ganancia2=actx.createGain();ganancia2.gain.value=0;ganancia2.connect(actx.destination);
     {const b2=atob(AUDIO_RIO_B64),u2=new Uint8Array(b2.length);for(let i=0;i<b2.length;i++)u2[i]=b2.charCodeAt(i);actx.decodeAudioData(u2.buffer,buf=>{const f=actx.createBufferSource();f.buffer=buf;f.loop=true;f.connect(ganancia2);f.start()},()=>{})}
-  }catch(e){}
+    iniciarSonidoLluvia();
+  }catch(e){console.error('No se pudo iniciar el audio ambiental.',e)}
 }
 function volumenSegunDistancia(){
   if(!actx||!ganancia)return;
@@ -1555,6 +2516,14 @@ function volumenSegunDistancia(){
   const t=Math.min(1,Math.max(0,(D_MAX-d)/(D_MAX-D_MIN))),v=sonidoOn?GAIN_MAX*t*t*(3-2*t):0;
   ganancia.gain.setTargetAtTime(v,actx.currentTime,.3);
   if(ganancia2){const dr=Math.abs(p.x+10.5),tr=Math.min(1,Math.max(0,(D_MAX-dr)/(D_MAX-D_MIN)));ganancia2.gain.setTargetAtTime(sonidoOn?GAIN_RIO*tr*tr*(3-2*tr):0,actx.currentTime,.3)}
+  if(gananciaLluvia){
+    const entity=document.querySelector('[weather-manager]');
+    const manager=entity&&entity.components['weather-manager'];
+    const rain=manager?manager.weights.LLUVIOSO:0;
+    const inside=Math.abs(p.x)<=MUSEO.limites.interior.x&&Math.abs(p.z)<=MUSEO.limites.interior.z;
+    const roomAttenuation=inside ? 0.08 : 1;
+    gananciaLluvia.gain.setTargetAtTime(sonidoOn ? 0.035 * rain * roomAttenuation : 0,actx.currentTime,.6);
+  }
 }
 setInterval(volumenSegunDistancia,100);
 document.getElementById('entrar').addEventListener('click',iniciarAudio);
