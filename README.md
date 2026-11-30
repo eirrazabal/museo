@@ -17,11 +17,11 @@
 | `assets/fichas/` | fichas ilustradas y sprite local del sábalo |
 | `js/02-arquitectura.js` | piso, muros, puerta, ventana, techo, luces, balcón, fachada y banco de peces |
 | `js/03-contenido.js` | cuadros, íconos, bloque central, rótulos, línea de tiempo, obras (`lista`) |
-| `js/04-exterior.js` | atardecer, agua, isla, canoa, peces 3D y ondas visibles en el río cuando llueve |
+| `js/04-exterior.js` | atardecer, agua, isla, canoa, peces 3D, ondas en el río y gotas animadas sobre los vidrios |
 | `js/06-weather-classifier.js` | clasificación SOLEADO/NUBLADO/LLUVIOSO con códigos WMO, precipitación y nubosidad |
 | `js/07-weather-service.js` | clima actual de Goya con Open-Meteo, caché y actualización cada 15 minutos |
 | `js/08-weather-clouds.js` | perfiles, movimiento de nubes procedurales y viento |
-| `js/09-weather-rain.js` | lluvia espacial con `THREE.Points`, gotas animadas en el ventanal y shaders |
+| `js/09-weather-rain.js` | lluvia espacial con `THREE.Points` y shaders |
 | `js/10-weather-atmosphere.js` | perfiles de luz y niebla compuestos con el ciclo solar |
 | `js/11-weather-manager.js` | modo automático/manual y transiciones climáticas |
 | `js/05-interaccion.js` | cartela, fichas, visor, audio por proximidad y lluvia tenue atenuada dentro del museo |

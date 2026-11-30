@@ -51,7 +51,7 @@ plano({position:`-6.1 ${H/2} 5.92`,width:9.6,height:H},{src:yeso(VERDE),repeat:'
 plano({position:`6.1 ${H/2} 5.92`,width:9.6,height:H},{src:yeso(VERDE),repeat:'4.8 1.7',roughness:1});
 plano({position:`0 2.95 5.92`,width:2.6,height:.9},{src:yeso(VERDE),repeat:'1.3 .45',roughness:1});
 /* Muros gruesos: jambas de la puerta y ventanas del muro este que dan hacia afuera */
-const VENT=[2.75],VHW=2.25,Y0=0,Y1=2.8;
+const VENT=[MUSEO.ventana.zc],VHW=MUSEO.ventana.semiancho,Y0=MUSEO.ventana.y0,Y1=MUSEO.ventana.y1;
 function yesoS(col){return lienzo(128,128,(g,w,h)=>{g.fillStyle=col;g.fillRect(0,0,w,h);grano(g,w,h,1200,.045)})}
 function tramoE(x,ry,z0,z1,y0,y1,col){const w=z1-z0,h=y1-y0;if(w<=.001||h<=.001)return;plano({position:`${x} ${(y0+y1)/2} ${(z0+z1)/2}`,rotation:`0 ${ry} 0`,width:w,height:h},{src:yesoS(col),repeat:`${w/2} ${h/2}`,roughness:1})}
 function muroE(x,ry,zFin,col){let prev=0;VENT.forEach(c=>{tramoE(x,ry,prev,c-VHW,0,H,col);tramoE(x,ry,c-VHW,c+VHW,0,Y0,col);tramoE(x,ry,c-VHW,c+VHW,Y1,H,col);prev=c+VHW});tramoE(x,ry,prev,zFin,0,H,col)}
@@ -67,7 +67,7 @@ VENT.forEach(c=>{
   E('a-box',{position:`10.72 ${Y1-.035} ${c}`,width:.07,height:.07,depth:2*VHW,color:mc});
   E('a-box',{position:`10.72 .035 ${c}`,width:.07,height:.07,depth:2*VHW,color:mc});
   [-1,1].forEach(sg=>E('a-box',{position:`10.72 ${cy} ${c+sg*(VHW-.03)}`,width:.07,height:hh,depth:.07,color:mc}));
-  E('a-plane',{id:'ventanal',position:`10.72 ${cy} ${c}`,rotation:'0 -90 0',width:2*VHW,height:hh}).setAttribute('material',{shader:'flat',color:'#bfdcec',transparent:true,opacity:.1,side:'double',depthWrite:false});
+  E('a-plane',{id:'ventanal',class:'weather-glass',position:`10.72 ${cy} ${c}`,rotation:'0 -90 0',width:2*VHW,height:hh}).setAttribute('material',{shader:'flat',color:'#bfdcec',transparent:true,opacity:.1,side:'double',depthWrite:false});
 });
 E('a-box',{position:'-1.27 1.25 5.7',width:.06,height:2.5,depth:.4,color:'#f2f2f0'});
 E('a-box',{position:'1.27 1.25 5.7',width:.06,height:2.5,depth:.4,color:'#f2f2f0'});

@@ -118,6 +118,94 @@ const LUNA_DISC=E('a-circle',{radius:15,position:'0 0 0'},LUNA_GRP);LUNA_DISC.se
 const AGUA=lienzo(256,256,(g,w,h)=>{g.fillStyle='#6c8c98';g.fillRect(0,0,w,h);const r=R(31);for(let i=0;i<260;i++){g.strokeStyle=`rgba(${r()>.5?'205,218,228':'45,68,78'},${.1+r()*.14})`;g.lineWidth=1+r()*1.5;const x=r()*w,y=r()*h,l=8+r()*26;g.beginPath();g.moveTo(x,y);g.lineTo(x+l,y+(r()-.5)*3);g.stroke()}});
 const AGUA_EL=E('a-circle',{radius:440,position:'0 -1.2 0',rotation:'-90 0 0'});
 AGUA_EL.setAttribute('material',{shader:'flat',src:AGUA,repeat:'110 110',color:'#bcc6d2'});
+AFRAME.registerComponent('weather-glass-rain',{
+  init(){
+    const T=AFRAME.THREE,size=512,random=R(19471);
+    this.random=random;
+    this.canvas=document.createElement('canvas');
+    this.canvas.width=size;this.canvas.height=size;
+    this.context=this.canvas.getContext('2d');
+    if(!this.context)throw new Error('No se pudo crear el canvas de lluvia para los ventanales.');
+    this.texture=new T.CanvasTexture(this.canvas);
+    if(T.SRGBColorSpace)this.texture.colorSpace=T.SRGBColorSpace;
+    this.texture.generateMipmaps=false;
+    this.texture.minFilter=T.LinearFilter;
+    this.texture.magFilter=T.LinearFilter;
+    this.material=new T.MeshBasicMaterial({map:this.texture,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide,toneMapped:false});
+    this.drops=Array.from({length:110},()=>({
+      x:random()*size,y:random()*size,
+      speed:18+random()*54,size:.7+random()*1.7,
+      trail:8+random()*25,width:.35+random()*.55,
+      phase:random()*Math.PI*2,frequency:.7+random()*1.6,
+      sway:.4+random()*1.6,opacity:.22+random()*.52
+    }));
+    this.group=new T.Group();
+    this.layers=[];
+    document.querySelectorAll('.weather-glass').forEach(pane=>{
+      const position=pane.getAttribute('position');
+      const rotation=pane.getAttribute('rotation');
+      if(!position)throw new Error('El vidrio marcado para lluvia no tiene posición.');
+      const geometry=new T.PlaneGeometry(MUSEO.ventana.semiancho*2,MUSEO.ventana.y1-MUSEO.ventana.y0);
+      const mesh=new T.Mesh(geometry,this.material);
+      mesh.position.set(position.x+.002,position.y,position.z);
+      if(rotation)mesh.rotation.set(T.MathUtils.degToRad(rotation.x),T.MathUtils.degToRad(rotation.y),T.MathUtils.degToRad(rotation.z));
+      mesh.renderOrder=1;
+      this.group.add(mesh);
+      this.layers.push(mesh);
+    });
+    if(!this.layers.length)throw new Error('No se encontraron vidrios marcados para la lluvia.');
+    this.el.setObject3D('weather-glass-rain',this.group);
+    this.managerEntity=null;
+    this.elapsed=0;
+    this.texture.needsUpdate=true;
+  },
+  drawRain(delta){
+    const ctx=this.context,size=this.canvas.width,dt=Math.min(50,Math.max(0,delta||16))*.001;
+    this.elapsed+=dt;
+    ctx.globalCompositeOperation='destination-out';
+    ctx.fillStyle='rgba(0,0,0,'+(1-Math.exp(-dt*1.8))+')';
+    ctx.fillRect(0,0,size,size);
+    ctx.globalCompositeOperation='source-over';
+    this.drops.forEach(drop=>{
+      drop.y+=drop.speed*dt;
+      if(drop.y>size+drop.trail){
+        drop.y=-this.random()*size*.18;
+        drop.x=this.random()*size;
+      }
+      const sway=Math.sin(this.elapsed*drop.frequency+drop.phase)*drop.sway+
+        Math.sin(this.elapsed*.43+drop.phase)*drop.sway*.25;
+      const x=drop.x+sway,y=drop.y;
+      const trail=ctx.createLinearGradient(x,y-drop.trail,x,y);
+      trail.addColorStop(0,'rgba(220,241,255,0)');
+      trail.addColorStop(.72,'rgba(220,241,255,'+(drop.opacity*.11)+')');
+      trail.addColorStop(1,'rgba(255,255,255,'+(drop.opacity*.3)+')');
+      ctx.strokeStyle=trail;ctx.lineWidth=drop.width;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(x-sway*.12,y-drop.trail);ctx.lineTo(x,y);ctx.stroke();
+      const bead=ctx.createRadialGradient(x-drop.size*.24,y-drop.size*.3,.1,x,y,drop.size*1.25);
+      bead.addColorStop(0,'rgba(255,255,255,'+(drop.opacity*.72)+')');
+      bead.addColorStop(.35,'rgba(218,241,255,'+(drop.opacity*.36)+')');
+      bead.addColorStop(1,'rgba(162,207,232,0)');
+      ctx.fillStyle=bead;ctx.beginPath();
+      ctx.ellipse(x,y,drop.size*.55,drop.size*1.2,0,0,Math.PI*2);ctx.fill();
+    });
+    this.texture.needsUpdate=true;
+  },
+  tick(time,delta){
+    if(!this.managerEntity)this.managerEntity=document.querySelector('[weather-manager]');
+    const manager=this.managerEntity&&this.managerEntity.components['weather-manager'];
+    const rainWeight=manager?manager.weights.LLUVIOSO:0;
+    this.material.opacity=rainWeight;
+    this.group.visible=rainWeight>.001;
+    if(rainWeight>.001)this.drawRain(delta);
+  },
+  remove(){
+    this.el.removeObject3D('weather-glass-rain');
+    this.layers.forEach(mesh=>mesh.geometry.dispose());
+    this.material.dispose();
+    this.texture.dispose();
+  }
+});
+E('a-entity',{'weather-glass-rain':''});
 AFRAME.registerComponent('weather-water-ripples',{
   init(){
     const mesh=this.el.getObject3D('mesh');
