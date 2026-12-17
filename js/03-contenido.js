@@ -55,7 +55,7 @@ function dibujarLogoExp(g,w,h){
   if(logoExpBm){const p=64,k=Math.min((w-p*2)/logoExpBm.width,(h-p*2)/logoExpBm.height),dw=logoExpBm.width*k,dh=logoExpBm.height*k;g.imageSmoothingQuality='high';g.drawImage(logoExpBm,(w-dw)/2,(h-dh)/2,dw,dh)}
 }
 const pLogo=rotulo(-2.05,1.4,.45,0,1.8,1.8,1024,dibujarLogoExp,true);
-if(IMG.logoExperiencia){b64bmp(IMG.logoExperiencia).then(bm=>{logoExpBm=bm;const c=pLogo.getAttribute('material').src;dibujarLogoExp(c.getContext('2d'),c.width,c.height);const m=pLogo.getObject3D('mesh');if(m&&m.material&&m.material.map)m.material.map.needsUpdate=true}).catch(()=>{})}
+if(IMG.logoExperiencia){b64bmp(IMG.logoExperiencia).then(bm=>{logoExpBm=bm;const redibujar=VIVAS[ELS.indexOf(pLogo)];if(!redibujar)throw new Error('No se encontró el lienzo del logo de Experiencia Surubí.');redibujar()}).catch(error=>console.error('No se pudo cargar el logo de Experiencia Surubí.',error))}
 rotulo(.95,1.4,.45,0,3.6,1.8,2048,(g,w,h)=>{
   g.fillStyle='#fbfbfa';g.fillRect(0,0,w,h);
   g.fillStyle='#0f4c6a';g.fillRect(96,84,10,196);

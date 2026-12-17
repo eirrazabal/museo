@@ -118,6 +118,7 @@ const LUNA_DISC=E('a-circle',{radius:15,position:'0 0 0'},LUNA_GRP);LUNA_DISC.se
 const AGUA=lienzo(256,256,(g,w,h)=>{g.fillStyle='#6c8c98';g.fillRect(0,0,w,h);const r=R(31);for(let i=0;i<260;i++){g.strokeStyle=`rgba(${r()>.5?'205,218,228':'45,68,78'},${.1+r()*.14})`;g.lineWidth=1+r()*1.5;const x=r()*w,y=r()*h,l=8+r()*26;g.beginPath();g.moveTo(x,y);g.lineTo(x+l,y+(r()-.5)*3);g.stroke()}});
 const AGUA_EL=E('a-circle',{radius:440,position:'0 -1.2 0',rotation:'-90 0 0'});
 AGUA_EL.setAttribute('material',{shader:'flat',src:AGUA,repeat:'110 110',color:'#bcc6d2'});
+const VELOCIDAD_RIO=2.8;
 AFRAME.registerComponent('weather-glass-rain',{
   init(){
     const T=AFRAME.THREE,size=512,random=R(19471);
@@ -212,13 +213,21 @@ AFRAME.registerComponent('weather-water-ripples',{
     if(!mesh||!mesh.material)throw new Error('No se pudo inicializar el material del río para las ondas de lluvia.');
     const material=mesh.material,uniforms={
       uWeatherRainRippleTime:{value:0},
-      uWeatherRainRippleIntensity:{value:0}
+      uWeatherRainRippleIntensity:{value:0},
+      uWeatherRiverFlow:{value:new AFRAME.THREE.Vector2(-1,0)},
+      uWeatherRiverSpeed:{value:VELOCIDAD_RIO}
     };
+    if(!material.map)throw new Error('No se encontró la textura del río para animar la corriente.');
+    this.waterTexture=material.map;
+    const waterRadius=AGUA_EL.getAttribute('radius');
+    this.textureFlowRate=VELOCIDAD_RIO*this.waterTexture.repeat.x/(waterRadius*2);
     const originalCompile=material.onBeforeCompile;
     material.onBeforeCompile=function(shader){
       originalCompile.call(this,shader);
       shader.uniforms.uWeatherRainRippleTime=uniforms.uWeatherRainRippleTime;
       shader.uniforms.uWeatherRainRippleIntensity=uniforms.uWeatherRainRippleIntensity;
+      shader.uniforms.uWeatherRiverFlow=uniforms.uWeatherRiverFlow;
+      shader.uniforms.uWeatherRiverSpeed=uniforms.uWeatherRiverSpeed;
       shader.vertexShader=shader.vertexShader
         .replace('#include <common>','#include <common>\nvarying vec3 vWeatherRainRipplePosition;')
         .replace('#include <begin_vertex>','#include <begin_vertex>\nvWeatherRainRipplePosition=(modelMatrix*vec4(transformed,1.0)).xyz;');
@@ -226,6 +235,8 @@ AFRAME.registerComponent('weather-water-ripples',{
         .replace('#include <common>',`#include <common>
           uniform float uWeatherRainRippleTime;
           uniform float uWeatherRainRippleIntensity;
+          uniform float uWeatherRiverSpeed;
+          uniform vec2 uWeatherRiverFlow;
           varying vec3 vWeatherRainRipplePosition;
           float weatherRippleHash(vec2 p){
             vec3 p3=fract(vec3(p.xyx)*.1031);
@@ -233,6 +244,28 @@ AFRAME.registerComponent('weather-water-ripples',{
             return fract((p3.x+p3.y)*p3.z);
           }`)
         .replace('#include <color_fragment>',`#include <color_fragment>
+          float riverDownstream=dot(vWeatherRainRipplePosition.xz,uWeatherRiverFlow);
+          float riverAcross=dot(vWeatherRainRipplePosition.xz,vec2(-uWeatherRiverFlow.y,uWeatherRiverFlow.x));
+          float riverWave=sin(riverDownstream*2.4-uWeatherRainRippleTime*2.4*uWeatherRiverSpeed
+            +sin(riverAcross*.65-uWeatherRainRippleTime*.65*uWeatherRiverSpeed)*.35)
+            +.35*sin(riverDownstream*4.8-uWeatherRainRippleTime*4.8*uWeatherRiverSpeed+riverAcross*.85);
+          diffuseColor.rgb*=1.0+riverWave*.012;
+          vec2 foamPosition=vWeatherRainRipplePosition.xz-uWeatherRiverFlow*uWeatherRainRippleTime*uWeatherRiverSpeed;
+          vec2 foamCell=floor(foamPosition/14.0);
+          float foamSeed=weatherRippleHash(foamCell);
+          float riverFoam=0.0;
+          if(foamSeed<.18){
+            vec2 foamOffset=vec2(
+              .08+.84*weatherRippleHash(foamCell+vec2(23.0,17.0)),
+              .08+.84*weatherRippleHash(foamCell+vec2(11.0,29.0))
+            );
+            vec2 foamDelta=foamPosition-(foamCell+foamOffset)*14.0;
+            float foamLength=.18+.18*weatherRippleHash(foamCell+vec2(5.0,7.0));
+            float foamWidth=.018+.022*weatherRippleHash(foamCell+vec2(31.0,13.0));
+            float foamShape=1.0-smoothstep(.72,1.0,length(vec2(foamDelta.x/foamLength,foamDelta.y/foamWidth)));
+            riverFoam=foamShape*.18;
+          }
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.93,.95),riverFoam);
           if(uWeatherRainRippleIntensity>.001){
             vec2 p=vWeatherRainRipplePosition.xz*1.1;
             vec2 cell=floor(p);
@@ -243,6 +276,7 @@ AFRAME.registerComponent('weather-water-ripples',{
                 float seed=weatherRippleHash(id);
                 vec2 center=id+vec2(seed,weatherRippleHash(id+vec2(17.0,31.0)));
                 float age=fract(uWeatherRainRippleTime*.8+seed);
+                center+=uWeatherRiverFlow*age*3.85;
                 float distanceToImpact=length(p-center);
                 float radius=age*.62;
                 float ring=exp(-pow((distanceToImpact-radius)*24.0,2.0))*(1.0-age);
@@ -256,9 +290,12 @@ AFRAME.registerComponent('weather-water-ripples',{
     material.needsUpdate=true;
     this.rippleUniforms=uniforms;
     this.managerEntity=null;
+    this.riverTime=0;
   },
-  tick(time){
-    this.rippleUniforms.uWeatherRainRippleTime.value=time*.001;
+  tick(time,delta){
+    this.riverTime+=Math.min(50,Math.max(0,delta||16))*.001;
+    this.rippleUniforms.uWeatherRainRippleTime.value=this.riverTime;
+    this.waterTexture.offset.x=(this.riverTime*this.textureFlowRate)%1;
     if(!this.managerEntity)this.managerEntity=document.querySelector('[weather-manager]');
     const manager=this.managerEntity&&this.managerEntity.components['weather-manager'];
     this.rippleUniforms.uWeatherRainRippleIntensity.value=manager?manager.weights.LLUVIOSO:0;
@@ -350,12 +387,168 @@ capaArb(70,arboleda(4096,512,PAL.front,13,false,56,130,20,38,22,true),ARC0,ARC1,
 capaArb(66,JUNCOS,ARC0,ARC1,1,'#e6d6c4');
 /* camalotes flotando y bancos de arena */
 {const r=R(9);
- for(let i=0;i<80;i++){const a=ARC0+r()*ARC,t=a*Math.PI/180,rr=20+r()*(orilla(a)-27),rad=.6+r()*2.2,g=Math.floor(80+r()*45),col=`rgb(${Math.floor(45+r()*30)},${g},${Math.floor(40+r()*25)})`;
-   regTint(E('a-circle',{radius:rad,position:`${rr*Math.sin(t)} -1.19 ${rr*Math.cos(t)}`,rotation:'-90 0 0',scale:'1 .6 1'}),col).setAttribute('material',{shader:'flat',color:col})}
  [[120,34,6],[152,28,8],[186,40,5],[216,31,7],[250,36,6]].forEach(b=>{const t=b[0]*Math.PI/180,x=b[1]*Math.sin(t),z=b[1]*Math.cos(t);
    regTint(E('a-circle',{radius:b[2],position:`${x} -1.17 ${z}`,rotation:'-90 0 0',scale:'1 .55 1'}),'#b3a37e').setAttribute('material',{shader:'flat',color:'#b3a37e'});
    for(let j=0;j<7;j++)regTint(E('a-cylinder',{radius:.04,height:1.3+r()*.9,position:`${x+(r()-.5)*b[2]*1.3} -.5 ${z+(r()-.5)*b[2]*.8}`,color:'#5f7a3a'}),'#5f7a3a');
    regTint(E('a-sphere',{radius:1.1,position:`${x+1} -.4 ${z}`,scale:'1.4 .8 1'}),'#3b5430').setAttribute('material',{shader:'flat',color:'#3b5430'})})}
+
+AFRAME.registerComponent('river-camalotes',{
+  init(){
+    const T=AFRAME.THREE,random=R(73021),count=4;
+    const baseColors=['#304633','#43543a','#59643c','#354b38'].map(c=>new T.Color(c));
+    const flowerColors=['#9880b5','#ac96c6','#80699d'].map(c=>new T.Color(c));
+    const root=new T.Group();
+    const baseMaterial=new T.MeshStandardMaterial({color:'#ffffff',roughness:.95});
+    const flowerMaterial=new T.MeshStandardMaterial({color:'#ffffff',roughness:.85});
+    const centerMaterial=new T.MeshStandardMaterial({color:'#e4ce85',roughness:.8});
+    this.lobeMesh=new T.InstancedMesh(new T.SphereGeometry(1,10,6),baseMaterial,count*3);
+    this.flowerMesh=new T.InstancedMesh(new T.SphereGeometry(1,7,5),flowerMaterial,count*10);
+    this.centerMesh=new T.InstancedMesh(new T.SphereGeometry(1,6,4),centerMaterial,count*2);
+    [this.lobeMesh,this.flowerMesh,this.centerMesh].forEach(mesh=>{
+      mesh.frustumCulled=false;
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      root.add(mesh);
+    });
+
+    this.channelRadius=MUSEO.limites.cubierta.x+31;
+    this.rangeZ=MUSEO.limites.cubierta.z+23;
+    this.rangeX=Math.sqrt(this.channelRadius*this.channelRadius-this.rangeZ*this.rangeZ);
+    this.lateralMin=MUSEO.limites.cubierta.z+3;
+    this.waterY=AGUA_EL.getAttribute('position').y;
+    this.elapsed=0;
+    this.frameDelta=0;
+    this.managerEntity=null;
+    this.random=random;
+    this.randomLateral=()=> (random()<.5?-1:1)*(this.lateralMin+random()*(this.rangeZ-this.lateralMin));
+    this.matrixParent=new T.Object3D();
+    this.matrixLocal=new T.Object3D();
+    this.combinedMatrix=new T.Matrix4();
+    this.plants=[];
+    let lobeIndex=0,flowerIndex=0,centerIndex=0;
+
+    for(let i=0;i<count;i++){
+      const size=.85+random()*.85,lobes=[];
+      const lobeCount=2+Math.floor(random()*2);
+      for(let j=0;j<lobeCount;j++){
+        const angle=random()*Math.PI*2;
+        const lobe={
+          x:Math.cos(angle)*(.18+random()*.14),
+          z:Math.sin(angle)*(.18+random()*.14),
+          angle,
+          radius:.5+random()*.16,
+          thickness:.045+random()*.02,
+          height:.025+random()*.015,
+          depth:.82+random()*.36,
+          color:baseColors[Math.floor(random()*baseColors.length)],
+          index:lobeIndex++
+        };
+        this.lobeMesh.setColorAt(lobe.index,lobe.color);
+        lobes.push(lobe);
+      }
+
+      const flowers=[];
+      const flowerCount=random()<.6?1:0;
+      for(let j=0;j<flowerCount;j++){
+        const angle=random()*Math.PI*2,center={
+          x:Math.cos(angle)*(.12+random()*.2),
+          z:Math.sin(angle)*(.12+random()*.2),
+          petals:[]
+        };
+        for(let k=0;k<5;k++){
+          const petalAngle=k*Math.PI*2/5;
+          const petal={
+            x:center.x+Math.cos(petalAngle)*.045,
+            z:center.z+Math.sin(petalAngle)*.045,
+            angle:petalAngle,
+            color:flowerColors[Math.floor(random()*flowerColors.length)],
+            index:flowerIndex++
+          };
+          this.flowerMesh.setColorAt(petal.index,petal.color);
+          center.petals.push(petal);
+        }
+        center.index=centerIndex++;
+        flowers.push(center);
+      }
+
+      const near=i===0||i===3,side=i===0||i===2?1:-1;
+      const lateral=near
+        ?this.lateralMin+random()*3
+        :this.rangeZ-random()*3;
+      this.plants.push({
+        x:this.rangeX-(i+.5)*(2*this.rangeX/count)+(random()-.5)*2,
+        z:side*lateral,
+        size,
+        yaw:random()*Math.PI*2,
+        phase:random()*Math.PI*2,
+        lobes,
+        flowers,
+      });
+    }
+
+    this.lobeMesh.count=lobeIndex;
+    this.flowerMesh.count=flowerIndex;
+    this.centerMesh.count=centerIndex;
+    [this.lobeMesh,this.flowerMesh,this.centerMesh].forEach(mesh=>{
+      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+    });
+    this.el.setObject3D('river-camalotes',root);
+    this.updateInstances(0);
+  },
+  setInstance(mesh,index,parent,x,y,z,rx,ry,rz,sx,sy,sz){
+    this.matrixLocal.position.set(x,y,z);
+    this.matrixLocal.rotation.set(rx,ry,rz);
+    this.matrixLocal.scale.set(sx,sy,sz);
+    this.matrixLocal.updateMatrix();
+    this.combinedMatrix.multiplyMatrices(parent,this.matrixLocal.matrix);
+    mesh.setMatrixAt(index,this.combinedMatrix);
+  },
+  updateInstances(rainWeight){
+    const flowSpeed=VELOCIDAD_RIO*.8*(1+rainWeight*.25),sway=1+rainWeight*.35;
+    this.plants.forEach(plant=>{
+      const phase=this.elapsed*1.1+plant.phase;
+      const bob=Math.sin(phase)*(.012+rainWeight*.008);
+      plant.x-=flowSpeed*this.frameDelta;
+      if(plant.x < -this.rangeX){
+        plant.z=this.randomLateral();
+        plant.x=Math.min(this.rangeX,Math.sqrt(this.channelRadius*this.channelRadius-plant.z*plant.z))-this.random()*2;
+        plant.yaw=this.random()*Math.PI*2;
+        plant.phase=this.random()*Math.PI*2;
+      }
+      this.matrixParent.position.set(plant.x,this.waterY+.008+bob,plant.z);
+      this.matrixParent.rotation.set(Math.sin(phase*.7)*.018*sway,plant.yaw+this.elapsed*.012,Math.cos(phase)*.025*sway);
+      this.matrixParent.scale.set(1,1,1);
+      this.matrixParent.updateMatrix();
+      const parent=this.matrixParent.matrix,size=plant.size;
+      plant.lobes.forEach(lobe=>{
+        this.setInstance(this.lobeMesh,lobe.index,parent,lobe.x*size,lobe.height*size,lobe.z*size,0,lobe.angle,0,
+          lobe.radius*size,lobe.thickness*size,lobe.radius*size*lobe.depth);
+      });
+      plant.flowers.forEach(flower=>{
+        flower.petals.forEach(petal=>{
+          this.setInstance(this.flowerMesh,petal.index,parent,petal.x*size,.12*size,petal.z*size,0,petal.angle,0,.055*size,.018*size,.032*size);
+        });
+        this.setInstance(this.centerMesh,flower.index,parent,flower.x*size,.12*size,flower.z*size,0,0,0,.022*size,.022*size,.022*size);
+      });
+    });
+    [this.lobeMesh,this.flowerMesh,this.centerMesh].forEach(mesh=>{mesh.instanceMatrix.needsUpdate=true});
+  },
+  tick(time,delta){
+    this.frameDelta=Math.min(50,Math.max(0,delta||16))*.001;
+    this.elapsed+=this.frameDelta;
+    if(!this.managerEntity)this.managerEntity=document.querySelector('[weather-manager]');
+    const manager=this.managerEntity&&this.managerEntity.components['weather-manager'];
+    this.updateInstances(manager?manager.weights.LLUVIOSO:0);
+  },
+  remove(){
+    this.el.removeObject3D('river-camalotes');
+    [this.lobeMesh,this.flowerMesh,this.centerMesh].forEach(mesh=>{
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    });
+  }
+});
+E('a-entity',{'river-camalotes':''});
+
 /* canoa artesanal del Paraná (cachiveo) y pescador de alta densidad poligonal en Three.js */
 {const T=AFRAME.THREE;
  const tex=(cv,rx=1,ry=1)=>{const t=new T.CanvasTexture(cv);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx,ry);if(T.SRGBColorSpace)t.colorSpace=T.SRGBColorSpace;else t.encoding=T.sRGBEncoding;return t};
@@ -488,6 +681,25 @@ capaArb(66,JUNCOS,ARC0,ARC1,1,'#e6d6c4');
       for(let i=0;i<NL;i++)for(let k=0;k<NR;k++){const a=i*(NR+1)+k,b=a+(NR+1);idx.push(a,b,a+1,a+1,b,b+1)}
       const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
       canoa.add(new T.Mesh(g,matCasco));
+     }
+
+     /* Fondo interior continuo siguiendo la forma en V del casco */
+     {const NF=18,pos=[],uv=[],idx=[];
+      for(let i=0;i<=NL;i++){
+        const t=-.94+i/NL*1.88,x=t*HL,fade=Math.pow(Math.max(0,1-t*t),.4);
+        for(let k=0;k<=NF;k++){
+          const across=k/NF*2-1,f=Math.PI/2+across*.68;
+          pos.push(x,CACHIVEO.y(t,f)+.065*fade*Math.sin(f),CACHIVEO.z(t,f)*.92);
+          uv.push(i/NL*3,k/NF);
+        }
+      }
+      for(let i=0;i<NL;i++)for(let k=0;k<NF;k++){
+        const a=i*(NF+1)+k,b=a+NF+1;
+        idx.push(a,b,a+1,a+1,b,b+1);
+      }
+      const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
+      const piso=new T.MeshStandardMaterial({map:MADERA_CLARA,roughness:.88,side:T.DoubleSide});
+      canoa.add(new T.Mesh(g,piso));
      }
 
      /* Bordas (regalas), quilla y remates afilados de proa/popa */
@@ -754,8 +966,8 @@ capaArb(66,JUNCOS,ARC0,ARC1,1,'#e6d6c4');
    tick(t){
      const s=t*.001;
      /* Balanceo suave sobre el agua y micro-movimiento natural del pescador */
-     this.canoa.position.y=Math.sin(s*1.45)*.014+Math.sin(s*2.3)*.004;
-     this.canoa.rotation.set(Math.sin(s*1.15+.4)*.022,Math.sin(s*.55)*.008,Math.sin(s*.88)*.014,'YXZ');
+     this.canoa.position.y=.06+Math.sin(s*1.45)*.03+Math.sin(s*2.3)*.008;
+     this.canoa.rotation.set(Math.sin(s*1.15+.4)*.035,Math.sin(s*.55)*.012,Math.sin(s*.88)*.05,'YXZ');
      this.torsoGrp.rotation.z=-.24+Math.sin(s*1.65)*.018;
      this.torsoGrp.rotation.y=-.20+Math.sin(s*.95)*.016;
      this.brazosGrp.rotation.x=Math.sin(s*1.9+.7)*.024;
