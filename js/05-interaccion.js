@@ -31,15 +31,25 @@ setInterval(()=>{
 /* Aviso si el navegador no puede dibujar 3D */
 try{const t=document.createElement('canvas');if(!(t.getContext('webgl2')||t.getContext('webgl'))){const a=document.getElementById('aviso');a.textContent='Tu navegador tiene desactivado WebGL, que hace falta para ver la sala en 3D. Probá activar la aceleración por hardware o abrirla en Chrome.';a.hidden=false}}catch(e){}
 /* Ampliar un cuadro: imagen completa y video */
-const visor=document.getElementById('visor'),vMedio=document.getElementById('v-medio'),vTabs=document.getElementById('v-tabs');
+const visor=document.getElementById('visor'),vMedio=document.getElementById('v-medio'),vCarga=document.getElementById('v-carga'),vTabs=document.getElementById('v-tabs');
 const tImg=document.getElementById('t-img'),tVid=document.getElementById('t-vid'),vYt=document.getElementById('v-yt'),vVt=document.getElementById('v-vt');
-let abierto=false,actualVisor=-1;
+let abierto=false,actualVisor=-1,solicitudImagen=0;
 function mostrarImagen(i){
-  vMedio.textContent='';
-  const c=cuadroV(ampliada(PIEZAS[i]),i,PIEZAS[i].e==='video'?2:2.5);c.setAttribute('role','img');c.setAttribute('aria-label',PIEZAS[i].t);
-  vMedio.appendChild(c);tImg.setAttribute('aria-pressed','true');tVid.setAttribute('aria-pressed','false');
+  const o=PIEZAS[i],solicitud=++solicitudImagen;
+  const dibujar=()=>{vMedio.textContent='';const c=cuadroV(ampliada(o),i,2.5);c.setAttribute('role','img');c.setAttribute('aria-label',o.t);vMedio.appendChild(c)};
+  dibujar();vCarga.hidden=true;tImg.setAttribute('aria-pressed','true');tVid.setAttribute('aria-pressed','false');
+  if(!o.full||o.thFull)return;
+  vCarga.textContent='Cargando imagen en alta resolución…';vCarga.hidden=false;
+  cargarImagenCompleta(lista[i]).then(()=>{
+    if(solicitud!==solicitudImagen||!abierto||actualVisor!==i)return;
+    dibujar();vCarga.textContent='';vCarga.hidden=true;
+  }).catch(()=>{
+    if(solicitud!==solicitudImagen||!abierto||actualVisor!==i)return;
+    vCarga.textContent='No se pudo cargar la imagen ampliada; se muestra la versión disponible.';
+  });
 }
 function mostrarVideo(i){
+  solicitudImagen++;vCarga.hidden=true;
   if(!PIEZAS[i].v){mostrarBloqueo(i);return}
   vMedio.textContent='';
   const f=document.createElement('iframe');
@@ -91,7 +101,7 @@ function abrirPez(especie){
   vMedio.textContent='';vMedio.appendChild(img);
   visor.hidden=false;controles(false);document.getElementById('v-cerrar').focus();
 }
-function cerrar(){vMedio.textContent='';visor.classList.remove('v-juego','v-ficha-pez');visor.hidden=true;abierto=false;document.querySelector('.v-der').hidden=false;resaltarPez(null);controles(true)}
+function cerrar(){solicitudImagen++;vCarga.hidden=true;vMedio.textContent='';visor.classList.remove('v-juego','v-ficha-pez');visor.hidden=true;abierto=false;document.querySelector('.v-der').hidden=false;resaltarPez(null);controles(true)}
 document.getElementById('v-cerrar').addEventListener('click',cerrar);
 visor.addEventListener('click',e=>{if(e.target===visor)cerrar()});
 tImg.addEventListener('click',()=>mostrarImagen(actualVisor));

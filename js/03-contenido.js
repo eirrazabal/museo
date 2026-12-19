@@ -126,6 +126,29 @@ function colgar(o,i){
   return {o,x:o.px,z:o.pz,lienzo,cv};
 }
 const lista=PIEZAS.map(colgar);
-async function cargarImg(l){const k=l.o.img;if(!k)return;try{l.o.th=await b64bmp(IMG[k]);rehacer(l)}catch(e){}}
-lista.forEach(cargarImg);
-lista.forEach(async l=>{if(l.o.full){try{l.o.thFull=await b64bmp(IMG[l.o.full.img]);l.o.arFull=l.o.full.ar}catch(e){}}});
+async function cargarImg(l){const k=l.o.img;if(!k)return;try{l.o.th=await b64bmp(IMG[k]);rehacer(l)}catch(error){console.error(`No se pudo cargar la imagen "${k}".`,error)}}
+function cargarImagenCompleta(l){
+  if(!l.o.full||l.o.thFull)return Promise.resolve();
+  if(!l.cargaCompleta){
+    const k=l.o.full.img;
+    l.cargaCompleta=Promise.resolve().then(()=>b64bmp(IMG[k])).then(bm=>{
+      l.o.thFull=bm;l.o.arFull=l.o.full.ar;
+    }).catch(error=>{
+      l.cargaCompleta=null;
+      console.error(`No se pudo cargar la imagen ampliada "${k}".`,error);
+      throw error;
+    });
+  }
+  return l.cargaCompleta;
+}
+const PRIORIDAD_IMAGENES=new Set(['afiche1','afiche2','afiche3','rio_mural']);
+const imagenesPendientes=lista.filter(l=>l.o.img).sort((a,b)=>
+  Number(!PRIORIDAD_IMAGENES.has(a.o.img))-Number(!PRIORIDAD_IMAGENES.has(b.o.img)));
+let siguienteImagen=0;
+async function procesarImagenesPendientes(){
+  while(siguienteImagen<imagenesPendientes.length){
+    const l=imagenesPendientes[siguienteImagen++];
+    await cargarImg(l);
+  }
+}
+for(let i=0;i<Math.min(3,imagenesPendientes.length);i++)procesarImagenesPendientes();

@@ -19,6 +19,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font-family:
 .v-caja{position:relative;display:grid;gap:1rem;width:min(1100px,92vw);max-width:92vw;max-height:88vh;overflow:auto;background:var(--panel);color:var(--ink);padding:1rem;border-left:4px solid var(--brass);box-sizing:border-box}
 @media (min-width:820px){.v-caja{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);align-items:start;padding:1.2rem}}
 #v-medio canvas{display:block;width:100%;height:auto}
+#v-carga{margin:.5rem 0;color:var(--muted);font-size:.9rem}
 #v-medio iframe{display:block;width:100%;aspect-ratio:16/9;border:0;background:#000}
 #visor.v-juego .v-caja{width:min(780px,92vw);max-width:92vw;max-height:88vh;grid-template-columns:1fr}
 #visor.v-juego #v-medio iframe{width:100%;height:min(68vh,540px);aspect-ratio:auto}

@@ -23,6 +23,14 @@
     return 'medium';
   }
 
+  function detectCloudQuality(quality) {
+    const pixelRatio = Math.min(2, window.devicePixelRatio || 1);
+    const pixels = window.innerWidth * window.innerHeight * pixelRatio * pixelRatio;
+    if (pixels > 7000000) return 'low';
+    if (quality === 'high' && pixels > 4000000) return 'medium';
+    return quality;
+  }
+
   AFRAME.registerComponent('weather-manager', {
     init() {
       this.mode = 'AUTO';
@@ -45,7 +53,7 @@
       root.addEventListener('museo-weather-update', this.onWeatherUpdate);
 
       this.quality = detectQuality();
-      root.MuseoWeatherClouds.setQuality(this.quality);
+      root.MuseoWeatherClouds.setQuality(detectCloudQuality(this.quality));
       root.MuseoWeatherRain.setQuality(this.quality);
       root.MuseoWeatherClouds.applyBlend(this.weights);
       root.MuseoWeatherAtmosphere.setProfile(this.targetState);

@@ -28,6 +28,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font-family:
 .v-caja{position:relative;display:grid;gap:1rem;width:min(1100px,92vw);max-width:92vw;max-height:88vh;overflow:auto;background:var(--panel);color:var(--ink);padding:1rem;border-left:4px solid var(--brass);box-sizing:border-box}
 @media (min-width:820px){.v-caja{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);align-items:start;padding:1.2rem}}
 #v-medio canvas{display:block;width:100%;height:auto}
+#v-carga{margin:.5rem 0;color:var(--muted);font-size:.9rem}
 #v-medio iframe{display:block;width:100%;aspect-ratio:16/9;border:0;background:#000}
 #visor.v-juego .v-caja{width:min(780px,92vw);max-width:92vw;max-height:88vh;grid-template-columns:1fr}
 #visor.v-juego #v-medio iframe{width:100%;height:min(68vh,540px);aspect-ratio:auto}
@@ -195,6 +196,7 @@ AFRAME.registerComponent('mover',{
     <div class="v-izq">
       <div id="v-tabs" hidden><button id="t-img" aria-pressed="true">Imagen</button><button id="t-vid" aria-pressed="false">Video</button></div>
       <div id="v-medio"></div>
+      <p id="v-carga" role="status" aria-live="polite" hidden></p>
     </div>
     <div class="v-der">
       <h2 id="v-titulo"></h2>
@@ -557,9 +559,32 @@ function colgar(o,i){
   return {o,x:o.px,z:o.pz,lienzo,cv};
 }
 const lista=PIEZAS.map(colgar);
-async function cargarImg(l){const k=l.o.img;if(!k)return;try{l.o.th=await b64bmp(IMG[k]);rehacer(l)}catch(e){}}
-lista.forEach(cargarImg);
-lista.forEach(async l=>{if(l.o.full){try{l.o.thFull=await b64bmp(IMG[l.o.full.img]);l.o.arFull=l.o.full.ar}catch(e){}}});
+async function cargarImg(l){const k=l.o.img;if(!k)return;try{l.o.th=await b64bmp(IMG[k]);rehacer(l)}catch(error){console.error(`No se pudo cargar la imagen "${k}".`,error)}}
+function cargarImagenCompleta(l){
+  if(!l.o.full||l.o.thFull)return Promise.resolve();
+  if(!l.cargaCompleta){
+    const k=l.o.full.img;
+    l.cargaCompleta=Promise.resolve().then(()=>b64bmp(IMG[k])).then(bm=>{
+      l.o.thFull=bm;l.o.arFull=l.o.full.ar;
+    }).catch(error=>{
+      l.cargaCompleta=null;
+      console.error(`No se pudo cargar la imagen ampliada "${k}".`,error);
+      throw error;
+    });
+  }
+  return l.cargaCompleta;
+}
+const PRIORIDAD_IMAGENES=new Set(['afiche1','afiche2','afiche3','rio_mural']);
+const imagenesPendientes=lista.filter(l=>l.o.img).sort((a,b)=>
+  Number(!PRIORIDAD_IMAGENES.has(a.o.img))-Number(!PRIORIDAD_IMAGENES.has(b.o.img)));
+let siguienteImagen=0;
+async function procesarImagenesPendientes(){
+  while(siguienteImagen<imagenesPendientes.length){
+    const l=imagenesPendientes[siguienteImagen++];
+    await cargarImg(l);
+  }
+}
+for(let i=0;i<Math.min(3,imagenesPendientes.length);i++)procesarImagenesPendientes();
 
 </script>
 <script>
@@ -2395,6 +2420,14 @@ cargarSpriteSabalo();
     return 'medium';
   }
 
+  function detectCloudQuality(quality) {
+    const pixelRatio = Math.min(2, window.devicePixelRatio || 1);
+    const pixels = window.innerWidth * window.innerHeight * pixelRatio * pixelRatio;
+    if (pixels > 7000000) return 'low';
+    if (quality === 'high' && pixels > 4000000) return 'medium';
+    return quality;
+  }
+
   AFRAME.registerComponent('weather-manager', {
     init() {
       this.mode = 'AUTO';
@@ -2417,7 +2450,7 @@ cargarSpriteSabalo();
       root.addEventListener('museo-weather-update', this.onWeatherUpdate);
 
       this.quality = detectQuality();
-      root.MuseoWeatherClouds.setQuality(this.quality);
+      root.MuseoWeatherClouds.setQuality(detectCloudQuality(this.quality));
       root.MuseoWeatherRain.setQuality(this.quality);
       root.MuseoWeatherClouds.applyBlend(this.weights);
       root.MuseoWeatherAtmosphere.setProfile(this.targetState);
@@ -2526,15 +2559,25 @@ setInterval(()=>{
 /* Aviso si el navegador no puede dibujar 3D */
 try{const t=document.createElement('canvas');if(!(t.getContext('webgl2')||t.getContext('webgl'))){const a=document.getElementById('aviso');a.textContent='Tu navegador tiene desactivado WebGL, que hace falta para ver la sala en 3D. Probá activar la aceleración por hardware o abrirla en Chrome.';a.hidden=false}}catch(e){}
 /* Ampliar un cuadro: imagen completa y video */
-const visor=document.getElementById('visor'),vMedio=document.getElementById('v-medio'),vTabs=document.getElementById('v-tabs');
+const visor=document.getElementById('visor'),vMedio=document.getElementById('v-medio'),vCarga=document.getElementById('v-carga'),vTabs=document.getElementById('v-tabs');
 const tImg=document.getElementById('t-img'),tVid=document.getElementById('t-vid'),vYt=document.getElementById('v-yt'),vVt=document.getElementById('v-vt');
-let abierto=false,actualVisor=-1;
+let abierto=false,actualVisor=-1,solicitudImagen=0;
 function mostrarImagen(i){
-  vMedio.textContent='';
-  const c=cuadroV(ampliada(PIEZAS[i]),i,PIEZAS[i].e==='video'?2:2.5);c.setAttribute('role','img');c.setAttribute('aria-label',PIEZAS[i].t);
-  vMedio.appendChild(c);tImg.setAttribute('aria-pressed','true');tVid.setAttribute('aria-pressed','false');
+  const o=PIEZAS[i],solicitud=++solicitudImagen;
+  const dibujar=()=>{vMedio.textContent='';const c=cuadroV(ampliada(o),i,2.5);c.setAttribute('role','img');c.setAttribute('aria-label',o.t);vMedio.appendChild(c)};
+  dibujar();vCarga.hidden=true;tImg.setAttribute('aria-pressed','true');tVid.setAttribute('aria-pressed','false');
+  if(!o.full||o.thFull)return;
+  vCarga.textContent='Cargando imagen en alta resolución…';vCarga.hidden=false;
+  cargarImagenCompleta(lista[i]).then(()=>{
+    if(solicitud!==solicitudImagen||!abierto||actualVisor!==i)return;
+    dibujar();vCarga.textContent='';vCarga.hidden=true;
+  }).catch(()=>{
+    if(solicitud!==solicitudImagen||!abierto||actualVisor!==i)return;
+    vCarga.textContent='No se pudo cargar la imagen ampliada; se muestra la versión disponible.';
+  });
 }
 function mostrarVideo(i){
+  solicitudImagen++;vCarga.hidden=true;
   if(!PIEZAS[i].v){mostrarBloqueo(i);return}
   vMedio.textContent='';
   const f=document.createElement('iframe');
@@ -2586,7 +2629,7 @@ function abrirPez(especie){
   vMedio.textContent='';vMedio.appendChild(img);
   visor.hidden=false;controles(false);document.getElementById('v-cerrar').focus();
 }
-function cerrar(){vMedio.textContent='';visor.classList.remove('v-juego','v-ficha-pez');visor.hidden=true;abierto=false;document.querySelector('.v-der').hidden=false;resaltarPez(null);controles(true)}
+function cerrar(){solicitudImagen++;vCarga.hidden=true;vMedio.textContent='';visor.classList.remove('v-juego','v-ficha-pez');visor.hidden=true;abierto=false;document.querySelector('.v-der').hidden=false;resaltarPez(null);controles(true)}
 document.getElementById('v-cerrar').addEventListener('click',cerrar);
 visor.addEventListener('click',e=>{if(e.target===visor)cerrar()});
 tImg.addEventListener('click',()=>mostrarImagen(actualVisor));
